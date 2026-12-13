@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <polygon points="0,0 512,0 0,512" fill="#c2410c"/>
+  <polygon points="512,0 512,512 0,512" fill="#0f766e"/>
+  <circle cx="256" cy="256" r="174" fill="#ffffff"/>
+  <text x="256" y="232" font-family="Arial, sans-serif" font-size="104" font-weight="bold" fill="#c2410c" text-anchor="middle">ES</text>
+  <text x="256" y="348" font-family="Arial, sans-serif" font-size="104" font-weight="bold" fill="#0f766e" text-anchor="middle">SO</text>
+</svg>
