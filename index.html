@@ -161,9 +161,34 @@
       }
       #toast.show { display: block; }
       #toast button { min-height: 36px; font-weight: 700; text-decoration: underline; color: #fff; margin-right: 10px; }
+
+      /* share / install bar */
+      .share-install-bar {
+        position: sticky; top: 0; z-index: 50;
+        display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap;
+        padding: .6rem 1rem;
+        background: color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--border);
+      }
+      .share-install-bar button {
+        display: inline-flex; align-items: center; gap: .4rem;
+        padding: .55rem 1.1rem; border-radius: 999px;
+        font-weight: 700; font-size: .95rem;
+        border: 1px solid var(--border);
+        background: var(--surface); color: var(--text);
+      }
+      .share-install-bar button:active { transform: scale(.97); }
+      #install-app-btn { background: var(--so); border-color: var(--so); color: #fff; }
+      @media (prefers-color-scheme: dark) { #install-app-btn { color: #06231f; } }
+      .share-install-bar button[hidden] { display: none; }
     </style>
   </head>
   <body>
+    <div class="share-install-bar" id="share-install-bar">
+      <button type="button" id="share-app-btn" aria-label="مشاركة رابط التطبيق">🔗 مشاركة الرابط</button>
+      <button type="button" id="install-app-btn" aria-label="تثبيت التطبيق" hidden>⬇️ تثبيت التطبيق</button>
+    </div>
     <main id="app"></main>
     <div id="toast" role="alert"></div>
 
@@ -1022,6 +1047,87 @@
           navigator.serviceWorker.register('./sw.js').catch(function () {});
         });
       }
+    </script>
+    <script>
+      (function () {
+        var APP_URL = "https://ahmedshafik5050.github.io/spanish-somali-app/";
+        var shareBtn = document.getElementById("share-app-btn");
+        var installBtn = document.getElementById("install-app-btn");
+        var deferredPrompt = null;
+
+        function isStandalone() {
+          return window.matchMedia("(display-mode: standalone)").matches ||
+                 window.navigator.standalone === true;
+        }
+        function wasInstalled() {
+          try { return localStorage.getItem("spanish-somali-app-installed") === "1"; }
+          catch (e) { return false; }
+        }
+        function markInstalled() {
+          try { localStorage.setItem("spanish-somali-app-installed", "1"); } catch (e) {}
+          deferredPrompt = null;
+          installBtn.hidden = true;
+        }
+
+        if (isStandalone() || wasInstalled()) installBtn.hidden = true;
+
+        window.addEventListener("beforeinstallprompt", function (e) {
+          e.preventDefault();
+          if (isStandalone() || wasInstalled()) return;
+          deferredPrompt = e;
+          installBtn.hidden = false;
+        });
+
+        window.addEventListener("appinstalled", markInstalled);
+
+        installBtn.addEventListener("click", function () {
+          if (!deferredPrompt) { installBtn.hidden = true; return; }
+          var promptEvent = deferredPrompt;
+          deferredPrompt = null;
+          promptEvent.prompt();
+          promptEvent.userChoice.then(function (choice) {
+            if (choice && choice.outcome === "accepted") {
+              markInstalled();
+            } else {
+              installBtn.hidden = true;
+            }
+          }).catch(function () { installBtn.hidden = true; });
+        });
+
+        shareBtn.addEventListener("click", function () {
+          var shareData = {
+            title: "تعلم الإسبانية والصومالية",
+            text: "تطبيق مجاني لتعلم الإسبانية والصومالية من الصفر، بالعربي وبأصوات ناطقين حقيقيين",
+            url: APP_URL
+          };
+          function copied() {
+            var old = shareBtn.textContent;
+            shareBtn.textContent = "✅ اتنسخ الرابط";
+            setTimeout(function () { shareBtn.textContent = old; }, 2000);
+          }
+          function copyFallback() {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(APP_URL).then(copied).catch(function () { legacyCopy(); });
+            } else { legacyCopy(); }
+          }
+          function legacyCopy() {
+            var ta = document.createElement("textarea");
+            ta.value = APP_URL;
+            ta.style.position = "fixed"; ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); copied(); } catch (e) {}
+            document.body.removeChild(ta);
+          }
+          if (navigator.share) {
+            navigator.share(shareData).catch(function (err) {
+              if (err && err.name !== "AbortError") copyFallback();
+            });
+          } else {
+            copyFallback();
+          }
+        });
+      })();
     </script>
   </body>
 </html>
