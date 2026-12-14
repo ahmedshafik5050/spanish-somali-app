@@ -599,6 +599,12 @@
           '<div style="margin-top:16px;display:flex;align-items:center;gap:12px"><div style="flex:1">' +
           pbarHTML((done / track.lessons.length) * 100, color) +
           '</div><p style="margin:0;font-size:14px;font-weight:600;color:var(--dim)">' + done + " من " + track.lessons.length + " دروس</p></div>";
+        h +=
+          '<section class="card" aria-label="اختبار مواضيع ' + esc(track.nameAr) + '" style="margin-top:20px">' +
+          '<h3 style="margin:0;font-size:18px;font-weight:800">📝 اختبار المواضيع</h3>' +
+          '<p style="margin:4px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">اختار موضوع واحد أو أكتر من مواضيع ' + esc(track.nameAr) + ' واختبر نفسك فيهم بس — الأسئلة مخلوطة عشوائيًا كل مرة.</p>' +
+          '<button type="button" class="btn-main" data-open-topic-quiz="1" aria-label="افتح اختبار مواضيع ' + esc(track.nameAr) + '" style="margin-top:12px;background:' + color + '">اختار المواضيع وابدأ</button>' +
+          "</section>";
         if (track.id === "so") {
           h +=
             '<section class="card" aria-label="تحدي الاستماع بالصومالية" style="margin-top:20px">' +
@@ -804,6 +810,125 @@
         return h;
       }
 
+
+      /* ================= topic quiz: choose topics per language ================= */
+      var topicQuiz = null; // {track, selected:{lessonId:true}, started, questions, answers, submitted}
+      function initTopicQuiz(trackId) {
+        topicQuiz = { track: trackId, selected: {}, started: false, questions: [], answers: {}, submitted: false };
+      }
+      function topicSelectedLessons(track) {
+        return track.lessons.filter(function (l) { return topicQuiz && topicQuiz.selected[l.id]; });
+      }
+      function buildTopicQuestions(track) {
+        var pool = [];
+        topicSelectedLessons(track).forEach(function (lesson) {
+          lesson.quiz.forEach(function (q) {
+            pool.push({ lessonTitle: lesson.titleAr, prompt: q.prompt, promptAudioNo: q.promptAudioNo, options: q.options, answer: q.answer });
+          });
+        });
+        return shuffleIdx(pool.length).map(function (pi) {
+          var q = pool[pi];
+          var opts = shuffleIdx(q.options.length).map(function (oi) { return q.options[oi]; });
+          return {
+            lessonTitle: q.lessonTitle, prompt: q.prompt, promptAudioNo: q.promptAudioNo,
+            options: opts, answer: opts.indexOf(q.options[q.answer])
+          };
+        });
+      }
+      function startTopicQuiz(track) {
+        topicQuiz.questions = buildTopicQuestions(track);
+        topicQuiz.answers = {};
+        topicQuiz.submitted = false;
+        topicQuiz.started = true;
+      }
+      function topicQuizHTML(track) {
+        var color = tColor(track.id), soft = tSoft(track.id);
+        if (!topicQuiz || topicQuiz.track !== track.id) initTopicQuiz(track.id);
+        var h =
+          '<button type="button" class="backlink" data-nav="track" aria-label="ارجع لمسار ' + esc(track.nameAr) + '" style="color:' + color + '">→ كل دروس ' + esc(track.nameAr) + "</button>" +
+          '<h2 style="margin:4px 0 0;font-size:24px;font-weight:800">📝 اختبار المواضيع — ' + esc(track.nameAr) + "</h2>";
+        if (!topicQuiz.started) {
+          var sel = topicSelectedLessons(track);
+          var qCount = 0;
+          sel.forEach(function (l) { qCount += l.quiz.length; });
+          h +=
+            '<p style="margin:4px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">اختار موضوع واحد أو أكتر من مواضيع ' + esc(track.nameAr) + '، والاختبار هييجي من المواضيع اللي اخترتها بس، والأسئلة وخيارات الإجابة هتتخلط عشوائيًا كل مرة.</p>' +
+            '<div style="margin-top:16px;display:flex;gap:8px">' +
+            '<button type="button" data-topic-all="1" aria-label="اختيار كل المواضيع" style="height:44px;flex:1;border-radius:14px;border:1px solid var(--border);background:var(--surface);font-size:15px;font-weight:700">اختيار الكل</button>' +
+            '<button type="button" data-topic-none="1" aria-label="إلغاء اختيار كل المواضيع" style="height:44px;flex:1;border-radius:14px;border:1px solid var(--border);background:var(--surface);font-size:15px;font-weight:700">إلغاء الكل</button>' +
+            "</div>" +
+            '<div style="margin-top:12px;display:grid;gap:8px" role="group" aria-label="مواضيع ' + esc(track.nameAr) + '">';
+          track.lessons.forEach(function (lesson, i) {
+            var on = !!topicQuiz.selected[lesson.id];
+            h +=
+              '<button type="button" data-topic-toggle="' + esc(lesson.id) + '" aria-pressed="' + on + '" aria-label="موضوع ' + esc(lesson.titleAr) + '" style="display:flex;align-items:center;gap:12px;width:100%;min-height:56px;border-radius:16px;padding:10px 14px;text-align:right;border:2px solid ' + (on ? color : "var(--border)") + ";background:" + (on ? soft : "var(--surface)") + '">' +
+              '<span aria-hidden="true" style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9px;flex:none;font-size:16px;font-weight:800;color:#fff;background:' + (on ? color : "var(--surface-alt)") + '">' + (on ? "✓" : "") + "</span>" +
+              '<span style="min-width:0;flex:1"><span style="display:block;font-size:16px;font-weight:700">' + (i + 1) + ". " + esc(lesson.titleAr) + "</span>" +
+              '<span style="display:block;font-size:13px;color:var(--dim)">' + lesson.quiz.length + " أسئلة</span></span>" +
+              "</button>";
+          });
+          h +=
+            "</div>" +
+            '<p style="margin:16px 0 0;text-align:center;font-size:14px;font-weight:600;color:var(--dim)">' +
+            (sel.length ? "اخترت " + sel.length + (sel.length === 1 ? " موضوع" : " مواضيع") + " · " + qCount + " سؤال" : "لسه ما اخترتش أي موضوع") + "</p>" +
+            '<button type="button" class="btn-main" data-topic-start="1" aria-label="ابدأ اختبار المواضيع المختارة"' +
+            (sel.length ? "" : " disabled") + ' style="margin-top:10px;background:' + color + '">' +
+            (sel.length ? "ابدأ الاختبار" : "اختار موضوع الأول") + "</button>";
+          return h;
+        }
+        var total = topicQuiz.questions.length;
+        var answeredAll = topicQuiz.questions.every(function (_, i) { return topicQuiz.answers[i] != null; });
+        h +=
+          '<p style="margin:4px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">الأسئلة من مواضيعك المختارة بس، ومخلوطة عشوائيًا — كل محاولة بترتيب مختلف.</p>' +
+          '<div style="margin-top:16px;display:grid;gap:16px">';
+        topicQuiz.questions.forEach(function (q, i) {
+          h +=
+            '<fieldset class="card" style="margin:0"><legend class="sr-only">سؤال ' + (i + 1) + "</legend>" +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
+            '<p style="margin:0;font-size:14px;color:var(--dim)">سؤال ' + (i + 1) + " من " + total + " · " + esc(q.lessonTitle) + " — ما معنى:</p>" +
+            listenHTML(track.id, q.prompt, q.promptAudioNo, q.prompt) + "</div>" +
+            '<p dir="ltr" style="margin:4px 0 0;text-align:left;font-size:24px;font-weight:800">' + esc(q.prompt) + "</p>" +
+            '<div style="margin-top:12px;display:grid;gap:8px">';
+          q.options.forEach(function (opt, oi) {
+            var chosen = topicQuiz.answers[i] === oi;
+            var isRight = q.answer === oi;
+            var bg = "var(--surface-alt)", fg = "var(--text)";
+            if (topicQuiz.submitted && isRight) { bg = "var(--good)"; fg = "#fff"; }
+            else if (topicQuiz.submitted && chosen && !isRight) { bg = "var(--bad)"; fg = "#fff"; }
+            else if (!topicQuiz.submitted && chosen) { bg = color; fg = "#fff"; }
+            h +=
+              '<button type="button" class="opt" data-topic-answer="' + i + ":" + oi + '" aria-label="اختيار: ' + esc(opt) + '" aria-pressed="' + chosen + '"' +
+              (topicQuiz.submitted ? " disabled" : "") + ' style="background:' + bg + ";color:" + fg + '">' + esc(opt) +
+              (topicQuiz.submitted && isRight ? " ✓" : "") + (topicQuiz.submitted && chosen && !isRight ? " ✗" : "") + "</button>";
+          });
+          h += "</div></fieldset>";
+        });
+        if (!topicQuiz.submitted) {
+          h +=
+            '<button type="button" class="btn-main" data-topic-submit="1" aria-label="تأكيد إجابات اختبار المواضيع"' +
+            (answeredAll ? "" : " disabled") + ' style="background:' + color + '">' +
+            (answeredAll ? "أكّد الإجابات" : "جاوب على كل الأسئلة الأول") + "</button>" +
+            '<button type="button" data-topic-retry="1" aria-label="إعادة الاختبار بترتيب عشوائي جديد" style="height:48px;border-radius:16px;border:1px solid var(--border);background:var(--surface);font-size:16px;font-weight:700;color:var(--text)">🔀 إعادة الاختبار بترتيب جديد</button>' +
+            '<button type="button" data-topic-change="1" aria-label="تغيير المواضيع المختارة" style="height:48px;border-radius:16px;border:1px solid var(--border);background:var(--surface);font-size:16px;font-weight:700;color:var(--text)">تغيير المواضيع</button>';
+        } else {
+          var score = 0;
+          topicQuiz.questions.forEach(function (q, i) { if (topicQuiz.answers[i] === q.answer) score++; });
+          var msg = score === total ? "ممتاز! أتقنت المواضيع دي."
+            : score >= Math.ceil(total / 2) ? "كويس! راجع اللي غلطت فيه وحاول تاني."
+            : "لا بأس — ارجع اسمع الكلمات وردّدها، وبعدين حاول تاني.";
+          h +=
+            '<div style="border-radius:24px;padding:20px;text-align:center;background:' + soft + '">' +
+            '<p style="margin:0;font-size:20px;font-weight:800">نتيجتك: ' + score + " من " + total + "</p>" +
+            '<p style="margin:4px 0 0;font-size:14px;color:var(--dim)">' + msg + "</p>" +
+            '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" data-topic-retry="1" aria-label="إعادة الاختبار" style="height:48px;flex:1;min-width:150px;border-radius:16px;padding:0 16px;font-size:16px;font-weight:700;color:#fff;background:' + color + '">إعادة الاختبار</button>' +
+            '<button type="button" data-topic-change="1" aria-label="تغيير المواضيع المختارة" style="height:48px;flex:1;min-width:150px;border-radius:16px;border:1px solid var(--border);background:var(--surface);font-size:16px;font-weight:700">تغيير المواضيع</button>' +
+            "</div></div>";
+        }
+        h += "</div>";
+        return h;
+      }
+
       /* ================= listening challenge (Somali): hear it, don't see it ================= */
       function shuffleArr(arr) {
         var a = arr.slice();
@@ -915,6 +1040,7 @@
         var track = trackById(v.track);
         if (!track) return null;
         if (v.name === "track") return { view: { name: "track", track: v.track }, depth: depth };
+        if (v.name === "topicquiz") return { view: { name: "topicquiz", track: v.track }, depth: depth };
         if (v.name === "lesson" && typeof v.lessonId === "string") {
           for (var i = 0; i < track.lessons.length; i++) {
             if (track.lessons[i].id === v.lessonId) {
@@ -930,6 +1056,7 @@
         if (next.name === "lesson") resetLessonUI();
         if (next.name === "track") ui.confirmReset = false;
         if (next.name === "listening") initListening();
+        if (next.name === "topicquiz") initTopicQuiz(next.track);
         render(true);
       }
       /* Move forward to a screen, recording it so Back can return here. */
@@ -957,6 +1084,7 @@
         var html;
         if (view.name === "home") html = homeHTML();
         else if (view.name === "listening") html = listeningHTML();
+        else if (view.name === "topicquiz") html = topicQuizHTML(trackById(view.track));
         else if (view.name === "track") html = trackHTML(trackById(view.track));
         else {
           var t = trackById(view.track);
@@ -978,6 +1106,47 @@
         var openLesson = closest("[data-open-lesson]");
         if (openLesson) { navigate({ name: "lesson", track: view.track, lessonId: openLesson.getAttribute("data-open-lesson") }); return; }
         if (closest("[data-open-listening]")) { navigate({ name: "listening", track: "so" }); return; }
+        if (closest("[data-open-topic-quiz]")) { navigate({ name: "topicquiz", track: view.track }); return; }
+        var topicToggle = closest("[data-topic-toggle]");
+        if (topicToggle && topicQuiz) {
+          var lid = topicToggle.getAttribute("data-topic-toggle");
+          if (topicQuiz.selected[lid]) delete topicQuiz.selected[lid]; else topicQuiz.selected[lid] = true;
+          render(false);
+          return;
+        }
+        if (closest("[data-topic-all]") && topicQuiz) {
+          trackById(topicQuiz.track).lessons.forEach(function (l) { topicQuiz.selected[l.id] = true; });
+          render(false);
+          return;
+        }
+        if (closest("[data-topic-none]") && topicQuiz) { topicQuiz.selected = {}; render(false); return; }
+        if (closest("[data-topic-start]") && topicQuiz) {
+          if (topicSelectedLessons(trackById(topicQuiz.track)).length) { startTopicQuiz(trackById(topicQuiz.track)); render(true); }
+          return;
+        }
+        var topicAnswer = closest("[data-topic-answer]");
+        if (topicAnswer && topicQuiz && !topicQuiz.submitted) {
+          var tp = topicAnswer.getAttribute("data-topic-answer").split(":");
+          topicQuiz.answers[parseInt(tp[0], 10)] = parseInt(tp[1], 10);
+          render(false);
+          return;
+        }
+        if (closest("[data-topic-submit]") && topicQuiz) { topicQuiz.submitted = true; render(false); return; }
+        if (closest("[data-topic-retry]") && topicQuiz) {
+          stopCurrentSound();
+          startTopicQuiz(trackById(topicQuiz.track));
+          render(true);
+          return;
+        }
+        if (closest("[data-topic-change]") && topicQuiz) {
+          stopCurrentSound();
+          topicQuiz.started = false;
+          topicQuiz.questions = [];
+          topicQuiz.answers = {};
+          topicQuiz.submitted = false;
+          render(true);
+          return;
+        }
         var nav = closest("[data-nav]");
         if (nav) {
           if (nav.getAttribute("data-nav") === "home") goBack({ name: "home" });
