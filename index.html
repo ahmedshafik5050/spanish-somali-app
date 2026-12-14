@@ -182,27 +182,31 @@
       #install-app-btn { background: var(--so); border-color: var(--so); color: #fff; }
       @media (prefers-color-scheme: dark) { #install-app-btn { color: #06231f; } }
       .share-install-bar button[hidden] { display: none; }
-      .installed-message {
+      .installed-message, .install-help {
         display: flex; align-items: center; justify-content: center; gap: .75rem;
         flex-wrap: wrap; padding: .8rem 1rem; text-align: center;
         background: var(--so); color: #fff; font-weight: 700; line-height: 1.7;
       }
-      .installed-message[hidden] { display: none; }
-      .installed-message button {
+      .installed-message[hidden], .install-help[hidden] { display: none; }
+      .installed-message button, .install-help button {
         padding: .3rem .9rem; border-radius: 999px; font-weight: 700;
         border: 1px solid currentColor; background: transparent; color: inherit;
       }
-      @media (prefers-color-scheme: dark) { .installed-message { color: #06231f; } }
+      @media (prefers-color-scheme: dark) { .installed-message, .install-help { color: #06231f; } }
     </style>
   </head>
   <body>
     <div class="share-install-bar" id="share-install-bar">
       <button type="button" id="share-app-btn" aria-label="مشاركة رابط التطبيق">🔗 مشاركة الرابط</button>
-      <button type="button" id="install-app-btn" aria-label="تثبيت التطبيق" hidden>⬇️ تثبيت التطبيق</button>
+      <button type="button" id="install-app-btn" aria-label="تثبيت التطبيق">⬇️ تثبيت التطبيق</button>
     </div>
     <div class="installed-message" id="installed-message" role="status" aria-live="polite" hidden>
       <span>✅ التطبيق اتثبت بنجاح! افتحه من أيقونته على الشاشة الرئيسية.</span>
       <button type="button" id="installed-message-close" aria-label="إغلاق رسالة التثبيت">تمام</button>
+    </div>
+    <div class="install-help" id="install-help" role="status" aria-live="polite" hidden>
+      <span>للتثبيت: دوس على قائمة كروم (التلات نقط ⋮) فوق، وبعدين اختار «Install app / تثبيت التطبيق».</span>
+      <button type="button" id="install-help-close" aria-label="إغلاق إرشاد التثبيت">تمام</button>
     </div>
     <main id="app"></main>
     <div id="toast" role="alert"></div>
@@ -1070,20 +1074,26 @@
         var installBtn = document.getElementById("install-app-btn");
         var installedMessage = document.getElementById("installed-message");
         var installedMessageClose = document.getElementById("installed-message-close");
+        var installHelp = document.getElementById("install-help");
+        var installHelpClose = document.getElementById("install-help-close");
         var deferredPrompt = null;
 
         function isStandalone() {
           return window.matchMedia("(display-mode: standalone)").matches ||
                  window.navigator.standalone === true;
         }
-        function wasInstalled() {
-          try { return localStorage.getItem("spanish-somali-app-installed") === "1"; }
-          catch (e) { return false; }
+        // Clear the old permanent flag: uninstalling must not hide the button forever.
+        try { localStorage.removeItem("spanish-somali-app-installed"); } catch (e) {}
+        function refreshInstallVisibility() {
+          installBtn.hidden = isStandalone();
+        }
+        function showInstallHelp() {
+          if (installHelp && !isStandalone()) installHelp.hidden = false;
         }
         function markInstalled(showMessage) {
-          try { localStorage.setItem("spanish-somali-app-installed", "1"); } catch (e) {}
           deferredPrompt = null;
-          installBtn.hidden = true;
+          if (installHelp) installHelp.hidden = true;
+          refreshInstallVisibility();
           if (showMessage && !isStandalone() && installedMessage) installedMessage.hidden = false;
         }
         if (installedMessageClose) {
@@ -1091,20 +1101,33 @@
             installedMessage.hidden = true;
           });
         }
+        if (installHelpClose) {
+          installHelpClose.addEventListener("click", function () {
+            installHelp.hidden = true;
+          });
+        }
 
-        if (isStandalone() || wasInstalled()) installBtn.hidden = true;
+        refreshInstallVisibility();
+        var standaloneQuery = window.matchMedia("(display-mode: standalone)");
+        if (standaloneQuery.addEventListener) standaloneQuery.addEventListener("change", refreshInstallVisibility);
 
         window.addEventListener("beforeinstallprompt", function (e) {
           e.preventDefault();
-          if (isStandalone() || wasInstalled()) return;
           deferredPrompt = e;
-          installBtn.hidden = false;
+          if (installHelp) installHelp.hidden = true;
+          refreshInstallVisibility();
         });
 
         window.addEventListener("appinstalled", function () { markInstalled(true); });
 
         installBtn.addEventListener("click", function () {
-          if (!deferredPrompt) { installBtn.hidden = true; return; }
+          if (!deferredPrompt) {
+            // Chrome may suppress the prompt after uninstall/dismissal; keep the
+            // button visible and explain the manual menu route instead.
+            refreshInstallVisibility();
+            showInstallHelp();
+            return;
+          }
           var promptEvent = deferredPrompt;
           deferredPrompt = null;
           promptEvent.prompt();
@@ -1112,9 +1135,13 @@
             if (choice && choice.outcome === "accepted") {
               markInstalled(true);
             } else {
-              installBtn.hidden = true;
+              refreshInstallVisibility();
+              showInstallHelp();
             }
-          }).catch(function () { installBtn.hidden = true; });
+          }).catch(function () {
+            refreshInstallVisibility();
+            showInstallHelp();
+          });
         });
 
         shareBtn.addEventListener("click", function () {
