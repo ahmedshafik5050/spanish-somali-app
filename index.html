@@ -422,7 +422,7 @@
       var app = document.getElementById("app");
 
       function resetLessonUI() {
-        ui = { tab: "learn", idx: 0, flipped: false, hideKnown: false, answers: {}, submitted: false, confirmReset: false };
+        ui = { tab: "learn", idx: 0, flipped: false, hideKnown: false, answers: {}, submitted: false, confirmReset: false, quizOrder: null, quizKey: null };
       }
       resetLessonUI();
 
@@ -680,6 +680,28 @@
       }
 
       /* ================= quiz ================= */
+      function shuffleIdx(n) {
+        var a = [];
+        for (var i = 0; i < n; i++) a.push(i);
+        for (var k = a.length - 1; k > 0; k--) {
+          var j = Math.floor(Math.random() * (k + 1));
+          var tmp = a[k]; a[k] = a[j]; a[j] = tmp;
+        }
+        return a;
+      }
+      /* One shuffled attempt: question order + option order per question.
+         Generated once per attempt (kept across re-renders while answering),
+         regenerated on retry and on entering a lesson afresh. */
+      function ensureQuizOrder(track, lesson) {
+        var key = track.id + ":" + lesson.id;
+        if (ui.quizKey !== key || !ui.quizOrder || ui.quizOrder.length !== lesson.quiz.length) {
+          ui.quizKey = key;
+          ui.quizOrder = shuffleIdx(lesson.quiz.length).map(function (qi) {
+            return { q: qi, opts: shuffleIdx(lesson.quiz[qi].options.length) };
+          });
+        }
+        return ui.quizOrder;
+      }
       function quizScore(lesson) {
         var s = 0;
         lesson.quiz.forEach(function (q, i) { if (ui.answers[i] === q.answer) s++; });
@@ -689,16 +711,21 @@
         var color = tColor(track.id), soft = tSoft(track.id);
         var total = lesson.quiz.length;
         var answeredAll = lesson.quiz.every(function (_, i) { return ui.answers[i] != null; });
-        var h = '<div style="display:grid;gap:16px">';
-        lesson.quiz.forEach(function (q, i) {
+        var order = ensureQuizOrder(track, lesson);
+        var h = '<div style="display:grid;gap:16px">' +
+          '<p style="margin:0;font-size:14px;color:var(--dim)">الأسئلة وخيارات الإجابة بتتخلط عشوائيًا كل محاولة، فكل مرة هتلاقي ترتيب مختلف.</p>';
+        order.forEach(function (entry, pos) {
+          var i = entry.q;
+          var q = lesson.quiz[i];
           h +=
-            '<fieldset class="card" style="margin:0"><legend class="sr-only">سؤال ' + (i + 1) + "</legend>" +
+            '<fieldset class="card" style="margin:0"><legend class="sr-only">سؤال ' + (pos + 1) + "</legend>" +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">' +
-            '<p style="margin:0;font-size:14px;color:var(--dim)">سؤال ' + (i + 1) + " — ما معنى:</p>" +
+            '<p style="margin:0;font-size:14px;color:var(--dim)">سؤال ' + (pos + 1) + " — ما معنى:</p>" +
             listenHTML(track.id, q.prompt, q.promptAudioNo, q.prompt) + "</div>" +
             '<p dir="ltr" style="margin:4px 0 0;text-align:left;font-size:24px;font-weight:800">' + esc(q.prompt) + "</p>" +
             '<div style="margin-top:12px;display:grid;gap:8px">';
-          q.options.forEach(function (opt, oi) {
+          entry.opts.forEach(function (oi) {
+            var opt = q.options[oi];
             var chosen = ui.answers[i] === oi;
             var isRight = q.answer === oi;
             var bg = "var(--surface-alt)", fg = "var(--text)";
@@ -716,7 +743,8 @@
           h +=
             '<button type="button" class="btn-main" data-quiz-submit="1" aria-label="تأكيد إجابات الاختبار"' +
             (answeredAll ? "" : " disabled") + ' style="background:' + color + '">' +
-            (answeredAll ? "أكّد الإجابات" : "جاوب على كل الأسئلة الأول") + "</button>";
+            (answeredAll ? "أكّد الإجابات" : "جاوب على كل الأسئلة الأول") + "</button>" +
+            '<button type="button" data-quiz-retry="1" aria-label="إعادة الاختبار بترتيب عشوائي جديد" style="height:48px;border-radius:16px;border:1px solid var(--border);background:var(--surface);font-size:16px;font-weight:700;color:var(--text)">🔀 إعادة الاختبار بترتيب جديد</button>';
         } else {
           var score = quizScore(lesson);
           var msg = score === total ? "ممتاز! أتقنت الدرس ده."
@@ -1011,7 +1039,7 @@
           render(false);
           return;
         }
-        if (closest("[data-quiz-retry]")) { ui.answers = {}; ui.submitted = false; render(false); return; }
+        if (closest("[data-quiz-retry]")) { stopCurrentSound(); ui.answers = {}; ui.submitted = false; ui.quizOrder = null; render(true); return; }
         if (closest("[data-reset-ask]")) { ui.confirmReset = true; render(false); return; }
         if (closest("[data-reset-no]")) { ui.confirmReset = false; render(false); return; }
         if (closest("[data-reset-yes]")) {
