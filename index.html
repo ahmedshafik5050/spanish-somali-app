@@ -193,12 +193,21 @@
         border: 1px solid currentColor; background: transparent; color: inherit;
       }
       @media (prefers-color-scheme: dark) { .installed-message, .install-help { color: #06231f; } }
+      .tool-btn{min-height:44px;border-radius:14px;padding:0 16px;border:1px solid var(--border);background:var(--surface);font-size:15px;font-weight:700;color:var(--text)}
+      .tool-btn:disabled{opacity:.55}
+      .mic-btn{width:44px;height:44px;border-radius:999px;border:1px solid var(--border);background:var(--surface-alt);font-size:19px;flex-shrink:0}
+      .word-chip{min-height:44px;border-radius:999px;padding:0 16px;border:1px solid var(--border);background:var(--surface-alt);font-size:17px;font-weight:700;direction:ltr}
+      .word-chip:disabled{opacity:.35}
+      .settings-grid{display:grid;gap:10px;margin-top:12px}
+      .settings-grid input[type="time"]{min-height:44px;border-radius:12px;border:1px solid var(--border);padding:0 12px;font:inherit;background:var(--surface);color:var(--text)}
+      .note{font-size:13px;line-height:1.9;color:var(--dim)}
     </style>
   </head>
   <body>
     <div class="share-install-bar" id="share-install-bar">
       <button type="button" id="share-app-btn" aria-label="مشاركة رابط التطبيق">🔗 مشاركة الرابط</button>
       <button type="button" id="install-app-btn" aria-label="تثبيت التطبيق">⬇️ تثبيت التطبيق</button>
+      <button type="button" id="update-app-btn" aria-label="حدث التطبيق">🔄 حدّث التطبيق</button>
     </div>
     <div class="installed-message" id="installed-message" role="status" aria-live="polite" hidden>
       <span>✅ التطبيق اتثبت بنجاح! افتحه من أيقونته على الشاشة الرئيسية.</span>
@@ -388,32 +397,31 @@
     </script>
     <script>
       "use strict";
-      /* ================= app state (this session only) =================
-         Visitor progress lives ONLY in sessionStorage:
-         - survives a reload in the same tab/session,
-         - starts at zero in a new tab/session,
-         - is never written to localStorage or any persistent store,
-         - the shipped page itself carries zeroed progress (no saved
-           progress from anyone is baked in). */
-      var PROGRESS_KEY = "lang-progress-session-v1";
+      /* Durable on-device progress. Cloud account sync needs an account
+         service/server, so export/import is provided as the portable backup. */
+      var PROGRESS_KEY = "lang-progress-v2";
+      var OLD_PROGRESS_KEY = "lang-progress-session-v1";
+      var SETTINGS_KEY = "lang-settings-v1";
+      var AUDIO_CACHE_NAME = "es-so-audio-v1";
       function loadProgress() {
-        var empty = { lessons: {}, known: {} };
+        var empty = { lessons: {}, known: {}, updatedAt: null };
         try {
-          var raw = window.sessionStorage.getItem(PROGRESS_KEY);
+          var raw = window.localStorage.getItem(PROGRESS_KEY) || window.sessionStorage.getItem(OLD_PROGRESS_KEY);
           if (!raw) return empty;
           var parsed = JSON.parse(raw);
           if (!parsed || typeof parsed !== "object") return empty;
           var lessons = (parsed.lessons && typeof parsed.lessons === "object") ? parsed.lessons : {};
           var known = (parsed.known && typeof parsed.known === "object") ? parsed.known : {};
-          return { lessons: lessons, known: known };
+          return { lessons: lessons, known: known, updatedAt: parsed.updatedAt || null };
         } catch (e) {
           return empty;
         }
       }
       function saveProgress() {
         try {
-          window.sessionStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
-        } catch (e) { /* sessionStorage unavailable — keep in-memory only */ }
+          progress.updatedAt = new Date().toISOString();
+          window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+        } catch (e) { try { window.sessionStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); } catch (e2) {} }
       }
       var progress = loadProgress(); // "track:lessonId" -> {score,total}; "track:cardId" -> true
       var view = { name: "home" };
@@ -464,6 +472,160 @@
         saveProgress();
       }
 
+
+      /* ================= settings, reminders, offline audio ================= */
+      function loadSettings() {
+        try { return JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || "{}") || {}; } catch (e) { return {}; }
+      }
+      function saveSettings(v) { try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(v)); } catch (e) {} }
+      function audioKey(track, audioNo) { return track + "-" + ("00" + audioNo).slice(-3); }
+      function audioBytesSize(track, audioNo) {
+        var data = AUDIO_DATA[audioKey(track, audioNo)] || "";
+        var b64 = data.split(",")[1] || "";
+        return Math.floor(b64.length * 3 / 4);
+      }
+      function formatBytes(n) {
+        if (n < 1024) return n + " بايت";
+        if (n < 1048576) return (n / 1024).toFixed(1) + " كيلوبايت";
+        return (n / 1048576).toFixed(2) + " ميجابايت";
+      }
+      function cacheAudio(track, audioNo) {
+        if (!("caches" in window) || audioNo == null) return Promise.resolve(false);
+        var key = audioKey(track, audioNo);
+        var data = AUDIO_DATA[key];
+        if (!data) return Promise.resolve(false);
+        var url = new URL("./audio-cache/" + key + ".mp3", window.location.href).href;
+        return caches.open(AUDIO_CACHE_NAME).then(function (cache) {
+          return cache.match(url).then(function (hit) {
+            if (hit) return true;
+            return fetch(data).then(function (r) { return r.blob(); }).then(function (blob) {
+              return cache.put(url, new Response(blob, { headers: { "Content-Type": "audio/mpeg" } }));
+            }).then(function () { return true; });
+          });
+        }).catch(function () { return false; });
+      }
+      function lessonAudioItems(lesson) {
+        var seen = {}, out = [];
+        lesson.vocab.concat(lesson.phrases).forEach(function (item) {
+          if (item.audioNo != null && !seen[item.audioNo]) { seen[item.audioNo] = true; out.push(item); }
+        });
+        return out;
+      }
+      function lessonAudioSize(track, lesson) {
+        return lessonAudioItems(lesson).reduce(function (sum, item) { return sum + audioBytesSize(track, item.audioNo); }, 0);
+      }
+      function refreshAudioStatuses() {
+        if (!("caches" in window)) return;
+        caches.open(AUDIO_CACHE_NAME).then(function (cache) { return cache.keys(); }).then(function (keys) {
+          var have = {};
+          keys.forEach(function (req) { have[req.url.split("/").pop().replace(".mp3", "")] = true; });
+          document.querySelectorAll("[data-audio-status]").forEach(function (el) {
+            var parts = el.getAttribute("data-audio-status").split(":");
+            var tr = trackById(parts[0]); if (!tr) return;
+            var lesson = tr.lessons.filter(function (l) { return l.id === parts[1]; })[0]; if (!lesson) return;
+            var items = lessonAudioItems(lesson);
+            var done = items.filter(function (item) { return have[audioKey(parts[0], item.audioNo)]; }).length;
+            el.textContent = done === items.length ? "✅ الأصوات محفوظة على الجهاز (" + formatBytes(lessonAudioSize(parts[0], lesson)) + ")"
+              : "محفوظ " + done + " من " + items.length + " صوت · الحجم الكلي " + formatBytes(lessonAudioSize(parts[0], lesson));
+          });
+          var totalEl = document.getElementById("offline-audio-status");
+          if (totalEl) totalEl.textContent = "الأصوات المحفوظة على الجهاز: " + Object.keys(have).length + " تسجيلًا. تحديث التطبيق لا يمسح كاش الأصوات.";
+        }).catch(function () {});
+      }
+      function downloadLessonAudio(track, lesson, btn) {
+        var items = lessonAudioItems(lesson);
+        if (btn) { btn.disabled = true; btn.textContent = "جاري الحفظ…"; }
+        var chain = Promise.resolve(), done = 0;
+        items.forEach(function (item) {
+          chain = chain.then(function () { return cacheAudio(track, item.audioNo); }).then(function () {
+            done++;
+            if (btn) btn.textContent = "جاري الحفظ " + done + " من " + items.length + "…";
+          });
+        });
+        return chain.then(function () {
+          if (btn) { btn.disabled = false; btn.textContent = "⬇️ تنزيل أصوات الموضوع"; }
+          refreshAudioStatuses();
+          showToast("اتحفظت أصوات موضوع «" + lesson.titleAr + "» على الجهاز وتشتغل من غير نت.");
+        });
+      }
+      function reminderDueText() {
+        var st = loadSettings();
+        if (!st.reminderEnabled) return "التذكير اليومي مش مفعّل.";
+        return "التذكير مفعّل الساعة " + (st.reminderTime || "19:00") + ".";
+      }
+      function showDailyReminder() {
+        var title = "وقت المذاكرة 📚";
+        var body = "خمس دقائق إسباني أو صومالي النهارده هتفرق. افتح التطبيق وكمّل درس.";
+        if ("serviceWorker" in navigator && navigator.serviceWorker.ready && window.Notification && Notification.permission === "granted") {
+          navigator.serviceWorker.ready.then(function (reg) {
+            if (reg.showNotification) return reg.showNotification(title, { body: body, icon: "./icon.svg", tag: "daily-study" });
+            throw new Error("no showNotification");
+          }).catch(function () { try { new Notification(title, { body: body }); } catch (e) { showToast(body); } });
+        } else if (window.Notification && Notification.permission === "granted") {
+          try { new Notification(title, { body: body }); } catch (e) { showToast(body); }
+        } else showToast(body);
+      }
+      function checkReminder() {
+        var st = loadSettings();
+        if (!st.reminderEnabled) return;
+        var now = new Date();
+        var today = now.toISOString().slice(0, 10);
+        var parts = (st.reminderTime || "19:00").split(":");
+        var due = new Date(now); due.setHours(parseInt(parts[0], 10) || 19, parseInt(parts[1], 10) || 0, 0, 0);
+        if (now >= due && st.lastReminderDate !== today) {
+          st.lastReminderDate = today; saveSettings(st); showDailyReminder();
+        }
+      }
+      window.setInterval(checkReminder, 60000);
+      window.setTimeout(checkReminder, 1500);
+
+      /* ================= pronunciation practice ================= */
+      function normalizeSpeech(s) {
+        return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+          .replace(/[¿?¡!.,;:'"()\-]/g, " ").replace(/\s+/g, " ").trim();
+      }
+      function speechSimilarity(a, b) {
+        a = normalizeSpeech(a); b = normalizeSpeech(b);
+        if (!a || !b) return 0;
+        if (a === b) return 100;
+        var dp = [];
+        for (var i = 0; i <= b.length; i++) dp[i] = [i];
+        for (var j = 0; j <= a.length; j++) dp[0][j] = j;
+        for (i = 1; i <= b.length; i++) for (j = 1; j <= a.length; j++) {
+          dp[i][j] = Math.min(dp[i-1][j] + 1, dp[i][j-1] + 1, dp[i-1][j-1] + (b[i-1] === a[j-1] ? 0 : 1));
+        }
+        return Math.round((1 - dp[b.length][a.length] / Math.max(a.length, b.length)) * 100);
+      }
+      function startPronunciation(track, text) {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          showToast("تمرين النطق بالميكروفون مش مدعوم في المتصفح ده. جرّب Chrome على أندرويد، أو اسمع التسجيل وردّده وقارن بدليل النطق.");
+          return;
+        }
+        stopCurrentSound();
+        var rec = new SR();
+        rec.lang = track === "es" ? "es-ES" : "so-SO";
+        rec.interimResults = false;
+        rec.maxAlternatives = 3;
+        showToast("🎙️ بسمعك… قول: " + text);
+        rec.onresult = function (e) {
+          var best = "", score = -1;
+          for (var i = 0; i < e.results[0].length; i++) {
+            var heard = e.results[0][i].transcript;
+            var sc = speechSimilarity(heard, text);
+            if (sc > score) { score = sc; best = heard; }
+          }
+          var verdict = score >= 85 ? "ممتاز! نطقك قريب جدًا ✅" : score >= 60 ? "كويس، قربت. اسمع التسجيل وجرّب تاني." : "لسه بعيد شوية. اسمع «بطيء» وردّد على مهلك.";
+          showToast(verdict + " سمعتك بتقول: «" + best + "» · التطابق " + score + "٪");
+        };
+        rec.onerror = function (e) {
+          if (e.error === "not-allowed") showToast("الميكروفون مرفوض. اسمح للمتصفح باستخدام الميكروفون من إعدادات الموقع وجرّب تاني.");
+          else if (e.error === "language-not-supported") showToast("المتصفح لا يدعم التعرف الصوتي للغة دي حاليًا، خصوصًا الصومالية في بعض الأجهزة. اسمع التسجيل وردّده يدويًا.");
+          else showToast("ما سمعتش حاجة واضحة. قرّب من الميكروفون وجرّب تاني.");
+        };
+        try { rec.start(); } catch (e) { showToast("تعذر تشغيل الميكروفون دلوقتي. جرّب تاني."); }
+      }
+
       /* ================= listen buttons ================= */
       var listenRegistry = [];
       var playingKey = null; // "li:mode"
@@ -510,6 +672,7 @@
         var rate = mode === "slow" ? 0.65 : 1;
         var url = audioUrl(item.track, item.audioNo);
         if (url) {
+          cacheAudio(item.track, item.audioNo).then(refreshAudioStatuses);
           playRecording(url, rate, done, function () {
             if (item.track === "so") { notifyAudioError(); done(); }
             else speakText(item.text, "es-ES", mode === "slow" ? 0.6 : 0.92, done);
@@ -531,7 +694,8 @@
           '<li class="vrow"><div style="min-width:0">' +
           '<p class="tgt">' + esc(item.target) + "</p>" +
           '<p class="sub">النطق: ' + esc(item.pron) + " · " + esc(item.meaning) + "</p>" +
-          "</div>" + listenHTML(track, item.target, item.audioNo, item.target) + "</li>"
+          "</div>" + listenHTML(track, item.target, item.audioNo, item.target) +
+          '<button type="button" class="mic-btn" data-pronounce-track="' + track + '" data-pronounce-text="' + esc(item.target) + '" aria-label="تمرين نطق بالميكروفون: ' + esc(item.target) + '">🎙️</button></li>'
         );
       }
 
@@ -576,6 +740,17 @@
         TRACKS.forEach(function (t) { h += trackCardHTML(t); });
         h +=
           "</div>" +
+          '<section class="card" aria-label="التذكير والحفظ دون اتصال والتقدم" style="margin-bottom:16px">' +
+          '<h2 style="margin:0;font-size:18px;font-weight:800">⏰ التذكير والتقدم ودون اتصال</h2>' +
+          '<p class="note" id="reminder-status">' + esc(reminderDueText()) + ' الإشعار والتطبيق مقفول تمامًا يحتاج خادم Push؛ على GitHub Pages التذكير يعمل عند فتح التطبيق وبينما هو مفتوح، وقد يعمل دوريًا في الخلفية فقط إن دعم المتصفح Periodic Background Sync.</p>' +
+          '<div class="settings-grid"><label>وقت التذكير اليومي <input type="time" id="reminder-time" value="' + esc(loadSettings().reminderTime || "19:00") + '"></label>' +
+          '<button type="button" class="tool-btn" data-enable-reminder="1">تفعيل التذكير اليومي</button>' +
+          '<button type="button" class="tool-btn" data-disable-reminder="1">إيقاف التذكير</button>' +
+          '<p class="note" id="offline-audio-status">الأصوات اللي تسمعها تتحفظ على الجهاز، وتقدر تنزّل أصوات كل موضوع دفعة واحدة من صفحة اللغة أو الدرس.</p>' +
+          '<p class="note">التقدم يتحفظ محليًا على الجهاز تلقائيًا. الحفظ السحابي بحساب يحتاج خدمة حسابات/خادمًا وقرارك؛ لحد ما يتوفر، صدّر نسخة واستوردها على أي جهاز.</p>' +
+          '<button type="button" class="tool-btn" data-export-progress="1">⬇️ تصدير التقدم</button>' +
+          '<label class="tool-btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">⬆️ استيراد التقدم<input type="file" accept="application/json,.json" data-import-progress="1" class="sr-only"></label>' +
+          '</div></section>' +
           '<div class="card"><h2 style="margin:0;font-size:18px;font-weight:800">إزاي تذاكر؟</h2>' +
           '<ol style="margin:8px 0 0;padding:0 18px 0 0;display:grid;gap:8px;font-size:14px;line-height:1.9">' +
           "<li><strong>اسمع:</strong> دوس زر السماعة جنب أي كلمة أو عبارة — ودوس «بطيء» عشان تسمع النطق على مهلك.</li>" +
@@ -613,6 +788,11 @@
             '<button type="button" class="btn-main" data-open-listening="1" aria-label="ابدأ تحدي الاستماع بـ' + esc(track.nameAr) + '" style="margin-top:12px;background:' + color + '">ابدأ التحدي</button>' +
             "</section>";
         }
+        h +=
+          '<section class="card" aria-label="تمارين تركيب الجملة" style="margin-top:20px">' +
+          '<h3 style="margin:0;font-size:18px;font-weight:800">🧩 تمارين تركيب الجملة</h3>' +
+          '<p style="margin:4px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">ترتيب كلمات وإكمال حوار/جملة من عبارات ' + esc(track.nameAr) + '، عشان تدرّب بناء الجملة مش الحفظ بس.</p>' +
+          '<button type="button" class="btn-main" data-open-exercises="1" aria-label="ابدأ تمارين تركيب الجملة" style="margin-top:12px;background:' + color + '">ابدأ التمارين</button></section>';
         h += '<ol style="list-style:none;margin:20px 0 0;padding:0;display:grid;gap:12px">';
         track.lessons.forEach(function (lesson, i) {
           var p = progress.lessons[track.id + ":" + lesson.id];
@@ -624,7 +804,9 @@
             '<span style="display:block;font-size:14px;color:var(--dim)">' + (lesson.vocab.length + lesson.phrases.length) + " كلمات وعبارات · " + lesson.quiz.length + " أسئلة" +
             (p && p.score != null ? " · أفضل نتيجة: " + p.score + " من " + p.total : "") + "</span></span>" +
             '<span aria-hidden="true" style="font-size:20px;color:' + color + '">‹</span>' +
-            "</button></li>";
+            '</button><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">' +
+            '<button type="button" class="tool-btn" data-download-lesson="' + esc(lesson.id) + '">⬇️ تنزيل أصوات الموضوع</button>' +
+            '<span class="note" data-audio-status="' + track.id + ':' + esc(lesson.id) + '">الحجم ' + formatBytes(lessonAudioSize(track.id, lesson)) + '</span></div></li>';
         });
         h += "</ol>";
         h += '<div style="margin-top:32px;border-top:1px solid var(--border);padding-top:16px">';
@@ -675,7 +857,8 @@
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
           '<p style="margin:0;font-size:14px;color:var(--dim)">بطاقة ' + (ui.idx + 1) + " من " + visible.length + "</p>" + chk + "</div>" +
           '<button type="button" class="flash" data-flip="1" aria-label="' + (ui.flipped ? "ارجع لوش البطاقة" : "اقلب البطاقة عشان تشوف المعنى") + '">' + inner + "</button>" +
-          '<div style="margin-top:12px;display:flex;justify-content:center">' + listenHTML(track.id, card.target, card.audioNo, card.target) + "</div>" +
+          '<div style="margin-top:12px;display:flex;justify-content:center;gap:8px;align-items:center">' + listenHTML(track.id, card.target, card.audioNo, card.target) +
+          '<button type="button" class="mic-btn" data-pronounce-track="' + track.id + '" data-pronounce-text="' + esc(card.target) + '" aria-label="تمرين نطق بالميكروفون">🎙️</button></div>' +
           '<button type="button" class="btn-main" data-known="' + esc(card.id) + '" aria-label="' + (isKnown ? "شيل علامة أعرفها من البطاقة" : "علّم البطاقة إني أعرفها") + '" style="margin-top:12px;background:' + (isKnown ? "var(--dim)" : "var(--good)") + '">' +
           (isKnown ? "✓ عارفها — دوس لو عايز تراجعها تاني" : "أعرفها ✓") + "</button>" +
           '<div style="margin-top:12px;display:flex;gap:8px">' +
@@ -787,6 +970,9 @@
         h += '</div><div style="margin-top:20px">';
         if (ui.tab === "learn") {
           h +=
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
+            '<button type="button" class="tool-btn" data-download-lesson="' + esc(lesson.id) + '">⬇️ تنزيل أصوات الموضوع</button>' +
+            '<span class="note" data-audio-status="' + track.id + ':' + esc(lesson.id) + '">الحجم ' + formatBytes(lessonAudioSize(track.id, lesson)) + '</span></div>' +
             '<p style="margin:0;font-size:16px;line-height:2">' + esc(lesson.intro) + "</p>" +
             '<div class="softbox" style="margin-top:16px;background:' + soft + '">' +
             '<p style="margin:0;font-size:14px;font-weight:700;color:' + color + '">نصيحة نطق</p>' +
@@ -1023,6 +1209,81 @@
         return h;
       }
 
+
+      /* ================= sentence-building exercises ================= */
+      var exercises = null;
+      function cleanWords(text) { return text.replace(/[¿?¡!.,;:]/g, "").split(/\s+/).filter(Boolean); }
+      function buildExercises(track) {
+        var phrases = [];
+        track.lessons.forEach(function (lesson) {
+          lesson.phrases.concat(lesson.vocab).forEach(function (item) {
+            if (cleanWords(item.target).length >= 3) phrases.push({ item: item, lessonTitle: lesson.titleAr });
+          });
+        });
+        var picked = shuffleArr(phrases).slice(0, 10);
+        return picked.map(function (entry, idx) {
+          var words = cleanWords(entry.item.target);
+          if (idx % 2 === 0) {
+            var shuffled = shuffleArr(words.map(function (w, i) { return { w: w, i: i }; }));
+            if (shuffled.every(function (x, i) { return x.i === i; })) shuffled.reverse();
+            return { type: "order", item: entry.item, lessonTitle: entry.lessonTitle, words: words, shuffled: shuffled, chosen: [], done: false, correct: false };
+          }
+          var blank = Math.floor(Math.random() * words.length);
+          var answer = words[blank];
+          var pool = [];
+          track.lessons.forEach(function (l) { l.vocab.concat(l.phrases).forEach(function (it) { cleanWords(it.target).forEach(function (w) { if (normalizeSpeech(w) !== normalizeSpeech(answer)) pool.push(w); }); }); });
+          var uniqPool = shuffleArr(pool).filter(function (w, i, arr) { return arr.indexOf(w) === i; });
+          var opts = shuffleArr([answer].concat(uniqPool.slice(0, 3)));
+          return { type: "dialogue", item: entry.item, lessonTitle: entry.lessonTitle, words: words, blank: blank, options: opts, answer: opts.indexOf(answer), chosen: null };
+        });
+      }
+      function initExercises(trackId) {
+        exercises = { track: trackId, questions: buildExercises(trackById(trackId)), idx: 0, score: 0 };
+      }
+      function exercisesHTML() {
+        var track = trackById(view.track || "es"), color = tColor(track.id), soft = tSoft(track.id);
+        if (!exercises || exercises.track !== track.id) initExercises(track.id);
+        var h = '<button type="button" class="backlink" data-nav="track" style="color:' + color + '">→ كل دروس ' + esc(track.nameAr) + '</button>' +
+          '<h2 style="margin:4px 0 0;font-size:24px;font-weight:800">🧩 تمارين تركيب الجملة — ' + esc(track.nameAr) + '</h2>';
+        if (exercises.idx >= exercises.questions.length) {
+          return h + '<div style="margin-top:24px;border-radius:24px;padding:24px;text-align:center;background:' + soft + '">' +
+            '<p style="margin:0;font-size:24px;font-weight:800">نتيجتك: ' + exercises.score + ' من ' + exercises.questions.length + '</p>' +
+            '<button type="button" class="btn-main" data-exercise-restart="1" style="margin-top:16px;background:' + color + '">جولة جديدة بترتيب مختلف</button></div>';
+        }
+        var q = exercises.questions[exercises.idx];
+        h += '<div class="card" style="margin-top:20px"><p style="margin:0;font-size:14px;color:var(--dim)">تمرين ' + (exercises.idx + 1) + ' من ' + exercises.questions.length + ' · ' + esc(q.lessonTitle) + ' · النقاط ' + exercises.score + '</p>';
+        if (q.type === "order") {
+          h += '<h3 style="margin:12px 0 0">رتّب الكلمات عشان تعمل جملة معناها: ' + esc(q.item.meaning) + '</h3>' +
+            '<div dir="ltr" style="min-height:56px;margin-top:14px;border:1px dashed var(--border);border-radius:16px;padding:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+            (q.chosen.length ? q.chosen.map(function (pos) { return '<span class="word-chip" style="display:inline-flex;align-items:center;background:' + soft + '">' + esc(q.shuffled[pos].w) + '</span>'; }).join("") : '<span style="color:var(--dim)">دوس الكلمات بالترتيب…</span>') + '</div>' +
+            '<div dir="ltr" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">' +
+            q.shuffled.map(function (x, pos) { return '<button type="button" class="word-chip" data-exercise-word="' + pos + '"' + (q.chosen.indexOf(pos) >= 0 || q.done ? ' disabled' : '') + '>' + esc(x.w) + '</button>'; }).join("") + '</div>';
+          if (!q.done) h += '<div style="margin-top:14px;display:flex;gap:8px"><button type="button" class="tool-btn" data-exercise-undo="1">تراجع</button>' +
+            '<button type="button" class="btn-main" data-exercise-check="1" style="flex:1;background:' + color + '"' + (q.chosen.length === q.words.length ? '' : ' disabled') + '>تأكيد الترتيب</button></div>';
+          else h += '<p style="font-weight:800;color:' + (q.correct ? 'var(--good)' : 'var(--bad)') + '">' + (q.correct ? '✅ صح!' : '❌ الترتيب الصح: <span dir="ltr">' + esc(q.item.target) + '</span>') + '</p>' +
+            '<div style="display:flex;gap:8px;align-items:center">' + listenHTML(track.id, q.item.target, q.item.audioNo, q.item.target) +
+            '<button type="button" class="mic-btn" data-pronounce-track="' + track.id + '" data-pronounce-text="' + esc(q.item.target) + '">🎙️</button></div>' +
+            '<button type="button" class="btn-main" data-exercise-next="1" style="margin-top:12px;background:' + color + '">التالي</button>';
+        } else {
+          var shown = q.words.map(function (w, i) { return i === q.blank ? '____' : w; }).join(' ');
+          h += '<h3 style="margin:12px 0 0">إكمال حوار/جملة: اختار الكلمة الناقصة</h3>' +
+            '<p style="color:var(--dim)">المعنى: ' + esc(q.item.meaning) + '</p>' +
+            '<p dir="ltr" style="text-align:left;font-size:24px;font-weight:800">' + esc(shown) + '</p><div style="display:grid;gap:8px">';
+          q.options.forEach(function (opt, oi) {
+            var bg = 'var(--surface-alt)', fg = 'var(--text)';
+            if (q.chosen != null && oi === q.answer) { bg = 'var(--good)'; fg = '#fff'; }
+            else if (q.chosen === oi) { bg = 'var(--bad)'; fg = '#fff'; }
+            h += '<button type="button" class="opt" dir="ltr" style="text-align:left;background:' + bg + ';color:' + fg + '" data-exercise-answer="' + oi + '"' + (q.chosen != null ? ' disabled' : '') + '>' + esc(opt) + '</button>';
+          });
+          h += '</div>';
+          if (q.chosen != null) h += '<p style="font-weight:800">الجملة الكاملة: <span dir="ltr">' + esc(q.item.target) + '</span></p>' +
+            '<div style="display:flex;gap:8px;align-items:center">' + listenHTML(track.id, q.item.target, q.item.audioNo, q.item.target) +
+            '<button type="button" class="mic-btn" data-pronounce-track="' + track.id + '" data-pronounce-text="' + esc(q.item.target) + '">🎙️</button></div>' +
+            '<button type="button" class="btn-main" data-exercise-next="1" style="margin-top:12px;background:' + color + '">التالي</button>';
+        }
+        return h + '</div>';
+      }
+
       /* ================= navigation history =================
          Screens are mirrored into the browser history so the device/browser
          Back button steps back one screen (lesson → track → home, listening
@@ -1042,6 +1303,7 @@
         if (!track) return null;
         if (v.name === "track") return { view: { name: "track", track: v.track }, depth: depth };
         if (v.name === "topicquiz") return { view: { name: "topicquiz", track: v.track }, depth: depth };
+        if (v.name === "exercises") return { view: { name: "exercises", track: v.track }, depth: depth };
         if (v.name === "lesson" && typeof v.lessonId === "string") {
           for (var i = 0; i < track.lessons.length; i++) {
             if (track.lessons[i].id === v.lessonId) {
@@ -1058,6 +1320,7 @@
         if (next.name === "track") ui.confirmReset = false;
         if (next.name === "listening") initListening(next.track);
         if (next.name === "topicquiz") initTopicQuiz(next.track);
+        if (next.name === "exercises") initExercises(next.track);
         render(true);
       }
       /* Move forward to a screen, recording it so Back can return here. */
@@ -1086,6 +1349,7 @@
         if (view.name === "home") html = homeHTML();
         else if (view.name === "listening") html = listeningHTML();
         else if (view.name === "topicquiz") html = topicQuizHTML(trackById(view.track));
+        else if (view.name === "exercises") html = exercisesHTML();
         else if (view.name === "track") html = trackHTML(trackById(view.track));
         else {
           var t = trackById(view.track);
@@ -1094,6 +1358,7 @@
           html = lessonHTML(t, lesson);
         }
         app.innerHTML = html;
+        refreshAudioStatuses();
         if (scroll) window.scrollTo(0, 0);
       }
 
@@ -1148,6 +1413,58 @@
           render(true);
           return;
         }
+
+        var pron = closest("[data-pronounce-text]");
+        if (pron) { startPronunciation(pron.getAttribute("data-pronounce-track"), pron.getAttribute("data-pronounce-text")); return; }
+        if (closest("[data-open-exercises]")) { navigate({ name: "exercises", track: view.track }); return; }
+        var dl = closest("[data-download-lesson]");
+        if (dl) {
+          var dtr = trackById(view.track);
+          var dlesson = dtr.lessons.filter(function (l) { return l.id === dl.getAttribute("data-download-lesson"); })[0];
+          if (dlesson) downloadLessonAudio(view.track, dlesson, dl);
+          return;
+        }
+        if (closest("[data-enable-reminder]")) {
+          var timeEl = document.getElementById("reminder-time");
+          var st = loadSettings(); st.reminderEnabled = true; st.reminderTime = timeEl ? timeEl.value || "19:00" : "19:00"; saveSettings(st);
+          function finishReminder() {
+            if ("serviceWorker" in navigator && navigator.serviceWorker.ready) {
+              navigator.serviceWorker.ready.then(function (reg) {
+                if (reg.periodicSync) return reg.periodicSync.register("daily-study-reminder", { minInterval: 24 * 60 * 60 * 1000 });
+              }).catch(function () {});
+            }
+            showToast("اتفعّل التذكير اليومي الساعة " + st.reminderTime + ". ملحوظة: الإشعار والتطبيق مقفول تمامًا يحتاج خادم Push؛ هنا يعمل عند الفتح وبينما التطبيق مفتوح، ودوريًا في الخلفية فقط إن دعم المتصفح ذلك.");
+            render(false);
+          }
+          if (window.Notification && Notification.permission === "default") Notification.requestPermission().then(finishReminder).catch(finishReminder);
+          else finishReminder();
+          return;
+        }
+        if (closest("[data-disable-reminder]")) { var st2 = loadSettings(); st2.reminderEnabled = false; saveSettings(st2); render(false); return; }
+        if (closest("[data-export-progress]")) {
+          var blob = new Blob([JSON.stringify({ app: "spanish-somali-app", version: 2, exportedAt: new Date().toISOString(), progress: progress, settings: loadSettings() }, null, 2)], { type: "application/json" });
+          var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "spanish-somali-progress.json"; a.click();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+          return;
+        }
+        var exWord = closest("[data-exercise-word]");
+        if (exWord && exercises) { var eq = exercises.questions[exercises.idx]; if (eq && !eq.done) { eq.chosen.push(parseInt(exWord.getAttribute("data-exercise-word"), 10)); render(false); } return; }
+        if (closest("[data-exercise-undo]") && exercises) { var eq2 = exercises.questions[exercises.idx]; if (eq2 && !eq2.done) eq2.chosen.pop(); render(false); return; }
+        if (closest("[data-exercise-check]") && exercises) {
+          var eq3 = exercises.questions[exercises.idx];
+          eq3.done = true;
+          eq3.correct = eq3.chosen.every(function (pos, i) { return normalizeSpeech(eq3.shuffled[pos].w) === normalizeSpeech(eq3.words[i]); });
+          if (eq3.correct) exercises.score++;
+          render(false); return;
+        }
+        var exAns = closest("[data-exercise-answer]");
+        if (exAns && exercises) {
+          var eq4 = exercises.questions[exercises.idx];
+          if (eq4 && eq4.chosen == null) { eq4.chosen = parseInt(exAns.getAttribute("data-exercise-answer"), 10); if (eq4.chosen === eq4.answer) exercises.score++; }
+          render(false); return;
+        }
+        if (closest("[data-exercise-next]") && exercises) { stopCurrentSound(); exercises.idx++; render(true); return; }
+        if (closest("[data-exercise-restart]") && exercises) { initExercises(exercises.track); render(true); return; }
         var nav = closest("[data-nav]");
         if (nav) {
           if (nav.getAttribute("data-nav") === "home") goBack({ name: "home" });
@@ -1225,7 +1542,23 @@
         }
       });
 
+
       app.addEventListener("change", function (e) {
+        if (e.target.hasAttribute && e.target.hasAttribute("data-import-progress")) {
+          var file = e.target.files && e.target.files[0];
+          if (!file) return;
+          file.text().then(function (txt) {
+            var data = JSON.parse(txt);
+            var p = data.progress || data;
+            if (!p || typeof p !== "object" || !p.lessons || !p.known) throw new Error("bad progress file");
+            progress = { lessons: p.lessons || {}, known: p.known || {}, updatedAt: p.updatedAt || null };
+            saveProgress();
+            if (data.settings) saveSettings(data.settings);
+            showToast("اتستورد التقدم بنجاح ✅");
+            render(false);
+          }).catch(function () { showToast("ملف التقدم غير صالح. اختار ملف JSON صدّرته من التطبيق."); });
+          return;
+        }
         if (e.target.hasAttribute("data-hide-known")) {
           ui.hideKnown = e.target.checked;
           ui.idx = 0;
@@ -1259,11 +1592,33 @@
       })();
     </script>
     <script>
+
+      var swRegistration = null;
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('./sw.js').catch(function () {});
+          navigator.serviceWorker.register('./sw.js').then(function (reg) { swRegistration = reg; }).catch(function () {});
         });
       }
+      document.getElementById('update-app-btn').addEventListener('click', function () {
+        var btn = this; btn.disabled = true; btn.textContent = 'جاري التحديث…';
+        function done() { window.location.reload(); }
+        var jobs = [];
+        if ('serviceWorker' in navigator) {
+          jobs.push(navigator.serviceWorker.getRegistration().then(function (reg) {
+            if (!reg) return;
+            return reg.update().then(function () {
+              if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            });
+          }).catch(function () {}));
+        }
+        if ('caches' in window) {
+          jobs.push(caches.keys().then(function (keys) {
+            return Promise.all(keys.filter(function (k) { return k.indexOf('es-so-app-') === 0; }).map(function (k) { return caches.delete(k); }));
+          }).catch(function () {}));
+        }
+        jobs.push(fetch('./index.html?update=' + Date.now(), { cache: 'no-store' }).catch(function () {}));
+        Promise.all(jobs).then(function () { setTimeout(done, 400); });
+      });
     </script>
     <script>
       (function () {
