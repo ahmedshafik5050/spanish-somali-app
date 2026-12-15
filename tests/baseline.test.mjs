@@ -341,3 +341,22 @@ test('boot cannot hang on splash: i18n changed-only, fonts non-blocking, SW cach
   assert.match(prior.app.innerHTML, /Spanish|Somali|Kalamna/);
   assert.equal(prior.run('progress.lessons["es-1"].done'), true);
 });
+
+test('start-lessons section is first in each track, all lessons in order, before topic quiz', () => {
+  const a = loadApp();
+  for (const [id, count, first] of [['es', 11, 'es-1'], ['so', 13, 'so-1']]) {
+    const out = a.run(`trackHTML(trackById("${id}"))`);
+    const sectionAt = out.indexOf('📚 ابدأ الدروس');
+    const quizAt = out.indexOf('📝 اختبار المواضيع');
+    assert.ok(sectionAt > -1 && quizAt > sectionAt, id + ' section before topic quiz');
+    const ids = [...out.matchAll(/data-open-lesson="([^"]+)"/g)].map(m => m[1]);
+    assert.equal(ids.length, count, id + ' lesson count');
+    assert.equal(ids[0], first, id + ' starts with greetings lesson');
+    assert.deepEqual(ids, [...ids].sort((x, y) => Number(x.split('-')[1]) - Number(y.split('-')[1])));
+    assert.equal(new Set(ids).size, count);
+  }
+  // English UI strings for the new section
+  assert.match(html, /"📚 ابدأ الدروس": "📚 Start the lessons"/);
+  assert.match(html, /Start \$1 lessons/);
+  assert.match(html, /All \$1 lessons in order/);
+});

@@ -631,6 +631,7 @@
         "ثبّت:": "Lock it in:",
         "راجع البطاقات وعلّم اللي عرفته، وبعدين خد اختبار الدرس.": "review the flashcards, mark what you know, then take the lesson quiz.",
         "→ المساران": "← Both languages",
+        "📚 ابدأ الدروس": "📚 Start the lessons",
         "📝 اختبار المواضيع": "📝 Topic quiz",
         "اختار المواضيع وابدأ": "Choose topics and start",
         "🎧 تحدي الاستماع": "🎧 Listening challenge",
@@ -799,6 +800,7 @@
         [/^أنهيت (\d+) من (\d+) دروس\. ملخص إنجازك جاهز، والشهادة تكمل بإنهاء كل الدروس\.$/, "You finished $1 of $2 lessons. Your achievement summary is ready, and the certificate completes when you finish all lessons."],
         [/^عندك (\d+) بطاقة مستحقة للمراجعة النهاردة — اللي تنساه يرجع أسرع، واللي تعرفه يتباعد\.$/, "You have $1 cards due for review today — what you forget returns sooner, what you know spreads out."],
         [/^اكتب الجملة كلها بـ(.+) من معناها بالعربي، وهنصحح لك فورًا\.$/, "Write the whole sentence in $1 from its meaning, and we will check it instantly."],
+        [/^كل دروس (.+) بالترتيب من أول درس لآخر درس — دوس على أي درس وابدأ\.$/, "All $1 lessons in order, from the first to the last — tap any lesson to start."],
         [/^اختار موضوع واحد أو أكتر من مواضيع (.+) واختبر نفسك فيهم بس — الأسئلة مخلوطة عشوائيًا كل مرة\.$/, "Choose one or more $1 topics and test yourself only on those — questions are shuffled every time."],
         [/^عشر كلمات وعبارات من كل دروس (.+) — اسمعها من غير ما تشوفها واختار معناها\. دي أسرع طريقة تدرّب ودنك على النطق الحقيقي\.$/, "Ten words and phrases from all $1 lessons — hear them without seeing them and choose the meaning. This is the fastest way to train your ear on real pronunciation."],
         [/^ترتيب كلمات وإكمال حوار\/جملة من عبارات (.+)، عشان تدرّب بناء الجملة مش الحفظ بس\.$/, "Word ordering and dialogue/sentence completion from $1 phrases, so you practice building sentences, not just memorizing."],
@@ -865,6 +867,7 @@
         [/^اسمع نطق بطيء: (.+)$/, "Hear slow pronunciation: $1"],
         [/^تمرين نطق بالميكروفون: (.+)$/, "Microphone pronunciation practice: $1"],
         [/^مسار (.+)$/, "$1 track"],
+        [/^ابدأ دروس (.+)$/, "Start $1 lessons"],
         [/^اختبار مواضيع (.+)$/, "$1 topic quiz"],
         [/^افتح اختبار مواضيع (.+)$/, "Open $1 topic quiz"],
         [/^تحدي الاستماع بـ(.+)$/, "$1 listening challenge"],
@@ -1609,6 +1612,27 @@
           pbarHTML((done / track.lessons.length) * 100, color) +
           '</div><p style="margin:0;font-size:14px;font-weight:600;color:var(--dim)">' + done + " من " + track.lessons.length + " دروس</p></div>";
         h +=
+          '<section class="card" aria-label="ابدأ دروس ' + esc(track.nameAr) + '" style="margin-top:20px">' +
+          '<h3 style="margin:0;font-size:18px;font-weight:800">📚 ابدأ الدروس</h3>' +
+          '<p style="margin:4px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">كل دروس ' + esc(track.nameAr) + ' بالترتيب من أول درس لآخر درس — دوس على أي درس وابدأ.</p>';
+        h += '<ol style="list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px">';
+        track.lessons.forEach(function (lesson, i) {
+          var p = progress.lessons[track.id + ":" + lesson.id];
+          h +=
+            "<li>" +
+            '<button type="button" class="lesson-btn" data-open-lesson="' + esc(lesson.id) + '" aria-label="افتح درس ' + esc(lesson.titleAr) + (p ? " (منتهي)" : "") + '">' +
+            '<span class="lesson-num" style="background:' + (p ? "var(--good)" : color) + '">' + (p ? "✓" : i + 1) + "</span>" +
+            '<span style="min-width:0;flex:1"><span style="display:block;font-size:18px;font-weight:700">' + esc(lesson.titleAr) + "</span>" +
+            '<span style="display:block;font-size:14px;color:var(--dim)">' + (lesson.vocab.length + lesson.phrases.length) + " كلمات وعبارات · " + lesson.quiz.length + " أسئلة" +
+            (p && p.score != null ? " · أفضل نتيجة: " + p.score + " من " + p.total : "") + "</span></span>" +
+            '<span aria-hidden="true" style="font-size:20px;color:' + color + '">‹</span>' +
+            '</button><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">' +
+            '<button type="button" class="tool-btn" data-download-lesson="' + esc(lesson.id) + '">⬇️ تنزيل أصوات الموضوع</button>' +
+            '<span class="note" data-audio-status="' + track.id + ':' + esc(lesson.id) + '">الحجم ' + formatBytes(lessonAudioSize(track.id, lesson)) + '</span></div></li>';
+        });
+        h += "</ol>";
+        h += "</section>";
+        h +=
           '<section class="card" aria-label="اختبار مواضيع ' + esc(track.nameAr) + '" style="margin-top:20px">' +
           '<h3 style="margin:0;font-size:18px;font-weight:800">📝 اختبار المواضيع</h3>' +
           '<p style="margin:4px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">اختار موضوع واحد أو أكتر من مواضيع ' + esc(track.nameAr) + ' واختبر نفسك فيهم بس — الأسئلة مخلوطة عشوائيًا كل مرة.</p>' +
@@ -1630,22 +1654,7 @@
           (activityText("exercises", track.id) ? '<p style="margin:6px 0 0;font-size:13px;color:var(--dim)">' + esc(activityText("exercises", track.id)) + '</p>' : '') +
           '<button type="button" class="btn-main" data-open-exercises="1" aria-label="ابدأ تمارين تركيب الجملة" style="margin-top:12px;background:' + color + '">ابدأ التمارين</button></section>';
         h += extraTrackCardsHTML(track);
-        h += '<ol style="list-style:none;margin:20px 0 0;padding:0;display:grid;gap:12px">';
-        track.lessons.forEach(function (lesson, i) {
-          var p = progress.lessons[track.id + ":" + lesson.id];
-          h +=
-            "<li>" +
-            '<button type="button" class="lesson-btn" data-open-lesson="' + esc(lesson.id) + '" aria-label="افتح درس ' + esc(lesson.titleAr) + (p ? " (منتهي)" : "") + '">' +
-            '<span class="lesson-num" style="background:' + (p ? "var(--good)" : color) + '">' + (p ? "✓" : i + 1) + "</span>" +
-            '<span style="min-width:0;flex:1"><span style="display:block;font-size:18px;font-weight:700">' + esc(lesson.titleAr) + "</span>" +
-            '<span style="display:block;font-size:14px;color:var(--dim)">' + (lesson.vocab.length + lesson.phrases.length) + " كلمات وعبارات · " + lesson.quiz.length + " أسئلة" +
-            (p && p.score != null ? " · أفضل نتيجة: " + p.score + " من " + p.total : "") + "</span></span>" +
-            '<span aria-hidden="true" style="font-size:20px;color:' + color + '">‹</span>' +
-            '</button><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">' +
-            '<button type="button" class="tool-btn" data-download-lesson="' + esc(lesson.id) + '">⬇️ تنزيل أصوات الموضوع</button>' +
-            '<span class="note" data-audio-status="' + track.id + ':' + esc(lesson.id) + '">الحجم ' + formatBytes(lessonAudioSize(track.id, lesson)) + '</span></div></li>';
-        });
-        h += "</ol>";
+
         h += '<div style="margin-top:32px;border-top:1px solid var(--border);padding-top:16px">';
         if (!ui.confirmReset) {
           h += '<button type="button" data-reset-ask="1" aria-label="تصفير تقدم مسار ' + esc(track.nameAr) + '" style="min-height:44px;font-size:14px;font-weight:600;color:var(--bad)">تصفير تقدم المسار ده والبدء من الصفر</button>';
@@ -3258,7 +3267,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'es-so-app-v15';
+      var APP_SW_CACHE = 'es-so-app-v16';
       // The update button occupies the install button's slot: it appears
       // there only when a genuinely newer version exists, and after the
       // update + reload it hides again and the install button returns
