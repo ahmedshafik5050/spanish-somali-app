@@ -20,6 +20,10 @@ self.addEventListener('activate', (event) => {
         keys.filter((k) => k.startsWith('es-so-app-') && k !== APP_CACHE)
           .map((k) => caches.delete(k))
       ))
+      .then(() => caches.open(APP_CACHE).then((cache) => cache.keys()
+        .then((reqs) => Promise.all(reqs
+          .filter((r) => r.url.includes('update-check='))
+          .map((r) => cache.delete(r))))))
       .then(() => self.clients.claim())
   );
 });

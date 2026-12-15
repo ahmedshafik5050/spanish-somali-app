@@ -393,12 +393,14 @@
           u.lang = lang;
           if (voice) u.voice = voice;
           u.rate = rate;
-          u.onend = function () { onEnd(); };
+          var finished = false;
+          function finish() { if (finished) return; finished = true; if (generation === speakGeneration) onEnd(); }
+          u.onend = finish;
           u.onerror = function (ev) {
-            if (!ev || (ev.error !== "canceled" && ev.error !== "interrupted")) {
+            if (generation === speakGeneration && ev && ev.error !== "canceled" && ev.error !== "interrupted") {
               showToast(t("speech.generatedError"));
             }
-            onEnd();
+            finish();
           };
           try {
             if (window.speechSynthesis.resume) window.speechSynthesis.resume();
@@ -1111,7 +1113,7 @@
         if (ih) ih.textContent = /iPhone|Safari|آيفون/.test(ih.textContent)
           ? (en ? "To install on iPhone/iPad: open the link in Safari, tap the Share button (square with arrow), then choose “Add to Home Screen”." : "للتثبيت على آيفون/آيباد: افتح الرابط في Safari، دوس زر المشاركة (المربع والسهم لفوق)، وبعدين اختار «Add to Home Screen / إضافة إلى الشاشة الرئيسية».")
           : (en ? "To install: tap the Chrome menu (three dots ⋮) at the top, then choose “Install app”." : "للتثبيت: دوس على قائمة كروم (التلات نقط ⋮) فوق، وبعدين اختار «Install app / تثبيت التطبيق».");
-        document.querySelectorAll("#installed-message-close,#install-help-close").forEach(function (b) { b.textContent = en ? "OK" : "تمام"; });
+        document.querySelectorAll("#installed-message-close,#install-help-close").forEach(function (b) { b.textContent = en ? "OK" : "تمام"; b.setAttribute("aria-label", en ? "Close" : "إغلاق"); });
       }
       function setUILang(lang) {
         UI_LANG = lang === "en" ? "en" : "ar";
@@ -1653,7 +1655,7 @@
         return (
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
           '<p style="margin:0;font-size:14px;color:var(--dim)">بطاقة ' + (ui.idx + 1) + " من " + visible.length + "</p>" + chk + "</div>" +
-          '<button type="button" class="flash" data-flip="1" aria-label="' + (ui.flipped ? "ارجع لوش البطاقة" : "اقلب البطاقة عشان تشوف المعنى") + '">' + inner + "</button>" +
+          '<button type="button" class="flash" data-flip="1" aria-label="' + esc(card.target) + (ui.flipped ? " — " + esc(card.meaning) : "") + '">' + inner + "</button>" +
           '<div style="margin-top:12px;display:flex;justify-content:center;gap:8px;align-items:center">' + listenHTML(track.id, card.target, card.audioNo, card.target) +
           '<button type="button" class="mic-btn" data-pronounce-track="' + track.id + '" data-pronounce-text="' + esc(card.target) + '" aria-label="تمرين نطق بالميكروفون">🎙️</button></div>' +
           '<button type="button" class="btn-main" data-known="' + esc(card.id) + '" aria-label="' + (isKnown ? "شيل علامة أعرفها من البطاقة" : "علّم البطاقة إني أعرفها") + '" style="margin-top:12px;background:' + (isKnown ? "var(--dim)" : "var(--good)") + '">' +
@@ -2429,7 +2431,7 @@
               gitem.options.forEach(function (opt, oi) {
                 var chosen = extraState.grammarChoice === oi;
                 var mark = extraState.grammarChoice == null ? "" : (oi === gitem.answer ? " ✅" : (chosen ? " ❌" : ""));
-                h += '<button type="button" class="opt" data-extra-grammar-answer="' + oi + '"' + (extraState.grammarChoice != null ? " disabled" : "") + '>' + esc(opt) + mark + '</button>';
+                h += '<button type="button" class="opt" data-extra-grammar-answer="' + oi + '" aria-pressed="' + chosen + '"' + (extraState.grammarChoice != null ? " disabled" : "") + '>' + esc(opt) + mark + '</button>';
               });
               h += '</div>';
               if (extraState.grammarChoice != null) {
@@ -2462,7 +2464,7 @@
             extraState.roleOptions.forEach(function (opt, oi) {
               var chosen2 = extraState.roleChoice === oi;
               var mark2 = extraState.roleChoice == null ? "" : (opt === cur.ln[1] ? " ✅" : (chosen2 ? " ❌" : ""));
-              h += '<button type="button" class="opt" dir="ltr" style="text-align:left" data-extra-role-answer="' + oi + '"' + (extraState.roleChoice != null ? " disabled" : "") + '>' + esc(opt) + mark2 + '</button>';
+              h += '<button type="button" class="opt" dir="ltr" style="text-align:left" data-extra-role-answer="' + oi + '" aria-pressed="' + chosen2 + '"' + (extraState.roleChoice != null ? " disabled" : "") + '>' + esc(opt) + mark2 + '</button>';
             });
             h += '</div>';
             if (extraState.roleChoice != null) {
@@ -2517,7 +2519,7 @@
             var w = pool[extraState.writeIdx];
             h += '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">جملة ' + (extraState.writeIdx + 1) + " من " + pool.length + " — اكتبها بـ" + track.nameAr + ":</p>" +
               '<section class="card" style="margin-top:12px"><p style="margin:0;font-size:20px;font-weight:700">' + esc(w.meaning) + "</p>" +
-              '<input id="extra-write-input" data-focus-key="write-input" aria-label="' + esc(t("a11y.writeInput")) + '" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="اكتب الجملة هنا…" style="margin-top:14px;width:100%;min-height:52px;border-radius:14px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);padding:10px 14px;font-size:17px;text-align:left">' +
+              '<input id="extra-write-input" data-focus-key="write-input" aria-label="' + esc(t("a11y.writeInput")) + '" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="اكتب الجملة هنا…" value="' + esc(extraState.writeValue || "") + '" style="margin-top:14px;width:100%;min-height:52px;border-radius:14px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);padding:10px 14px;font-size:17px;text-align:left">' +
               (extraState.writeResult ? '<p style="margin:12px 0 0;font-size:15px;line-height:1.9">' + extraState.writeResult + "</p>" : "") +
               '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' +
               '<button type="button" class="tool-btn" data-extra-write-check="1">صحّح لي</button>' +
@@ -2623,7 +2625,11 @@
       }
       function handleExtraClick(closest) {
         var open = closest("[data-extra-open]");
-        if (open) { navigate({ name: "extra", track: view.track, mode: open.getAttribute("data-extra-open") }); return true; }
+        if (open) {
+          var openMode = open.getAttribute("data-extra-open");
+          if (view.name === "extra" && view.mode === openMode) { initExtra(view.track, openMode); render(true); return true; }
+          navigate({ name: "extra", track: view.track, mode: openMode }); return true;
+        }
         var play = closest("[data-extra-play-dlg]");
         if (play) {
           var pp = play.getAttribute("data-extra-play-dlg").split(":");
@@ -2649,6 +2655,7 @@
         if (closest("[data-extra-write-check]") || closest("[data-extra-write-show]")) {
           var w = extraState.writePool[extraState.writeIdx];
           var input = document.getElementById("extra-write-input");
+          if (input) extraState.writeValue = input.value;
           if (closest("[data-extra-write-show]")) {
             // Revealing the answer consumes this item: a later check must
             // not inflate attempts or count as a correct recall.
@@ -2728,9 +2735,15 @@
         }
         if (closest("[data-extra-cert-share]")) {
           var txt = certText(trackById(view.track));
-          if (navigator.share) navigator.share({ text: txt }).catch(function () {});
-          else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { showToast("اتنسخ ملخص الإنجاز، الصقه وشاركه."); });
-          else showToast(txt);
+          function certCopy() {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(txt).then(function () { showToast("اتنسخ ملخص الإنجاز، الصقه وشاركه."); })
+                .catch(function () { showToast(txt); });
+            } else showToast(txt);
+          }
+          if (navigator.share) navigator.share({ title: "Kalamna", text: txt, url: "https://kalamna-app.pages.dev/" })
+            .catch(function (err) { if (!err || err.name !== "AbortError") certCopy(); });
+          else certCopy();
           return true;
         }
         if (closest("[data-extra-cert-print]")) {
@@ -3423,9 +3436,8 @@
             url: APP_URL
           };
           function copied() {
-            var old = shareBtn.textContent;
             shareBtn.textContent = UI_LANG === "en" ? "✅ Link copied" : "✅ اتنسخ الرابط";
-            setTimeout(function () { shareBtn.textContent = old; }, 2000);
+            setTimeout(function () { if (window.applyStaticLang) applyStaticLang(); }, 2000);
           }
           function copyFallback() {
             if (navigator.clipboard && navigator.clipboard.writeText) {
