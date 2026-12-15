@@ -997,7 +997,7 @@
               ex.grammar.forEach(function (g, gi) {
                 var eg = en.grammar[gi]; if (!eg) return;
                 g.title = eg.title; g.body = eg.body;
-                g.examples = eg.examples.map(function (pair) { return pair[0] + " — " + pair[1]; });
+                g.examples = eg.examples.map(function (pair) { return typeof pair === "string" ? pair : pair[0] + " — " + pair[1]; });
               });
               ex.situations.forEach(function (s, si) {
                 var es2 = en.situations[si]; if (!es2) return;
@@ -3034,7 +3034,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'es-so-app-v10';
+      var APP_SW_CACHE = 'es-so-app-v11';
       // The update button occupies the install button's slot: it appears
       // there only when a genuinely newer version exists, and after the
       // update + reload it hides again and the install button returns
