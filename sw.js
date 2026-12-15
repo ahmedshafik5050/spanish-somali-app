@@ -1,4 +1,4 @@
-const APP_CACHE = 'es-so-app-v18';
+const APP_CACHE = 'es-so-app-v19';
 const AUDIO_CACHE = 'es-so-audio-v1';
 const SETTINGS_CACHE = 'es-so-settings-v1';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
@@ -6,7 +6,22 @@ const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(APP_CACHE)
-      .then((cache) => Promise.all(CORE.map((u) => cache.add(u).catch(() => {}))))
+      .then((cache) => Promise.all(CORE.map((u) =>
+        // Never cache-add the shell here: that request passes through
+        // the OLD worker's cache-first fetch handler (and the HTTP
+        // cache), so the new cache gets poisoned with the old
+        // index.html. The stale page then keeps detecting a newer
+        // sw.js on the server and re-shows the update button forever.
+        // The update-check marker makes the old handler go straight to
+        // the network with no-store; store the fresh copy under the
+        // clean URL.
+        fetch(u + '?update-check=' + APP_CACHE, { cache: 'no-store' })
+          .then((response) => {
+            if (response && response.ok) return cache.put(u, response);
+            return undefined;
+          })
+          .catch(() => {})
+      )))
       .then(() => self.skipWaiting())
   );
 });
@@ -63,12 +78,19 @@ self.addEventListener('fetch', (event) => {
   // screen waiting for a fetch that might never settle.
   event.respondWith(
     caches.match(event.request, { ignoreSearch: true }).then((hit) => {
-      const network = fetch(event.request)
+      // Revalidate against the network copy (no-cache), never a stale
+      // HTTP-cache copy, and refresh both shell keys so '/' and
+      // '/index.html' can never disagree about the app version.
+      const network = fetch(event.request.url, { cache: 'no-cache' })
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
-            event.waitUntil(caches.open(APP_CACHE)
-              .then((cache) => cache.put(event.request, copy)).catch(() => {}));
+            const isShell = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+            event.waitUntil(caches.open(APP_CACHE).then((cache) => Promise.all([
+              cache.put(event.request, copy.clone()).catch(() => {}),
+              isShell ? cache.put('./index.html', copy.clone()).catch(() => {}) : null,
+              isShell ? cache.put('./', copy).catch(() => {}) : null
+            ])).catch(() => {}));
           }
           return response;
         })

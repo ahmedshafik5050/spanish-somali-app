@@ -304,7 +304,9 @@ test('update notice: shows with button, dismiss hides notice only, no repeat sam
 test('share link, honest audio notes and update-check caching', () => {
   assert.doesNotMatch(html, /ahmedshafik5050\.github\.io\/spanish-somali-app/);
   assert.match(html, /https:\/\/kalamna-app\.pages\.dev\//);
-  assert.doesNotMatch(html, /update-check=' \+ Date\.now/);
+  // Date.now cache-buster only on the explicit update click (network
+  // bypass, never stored); the periodic check stays a plain sw.js fetch.
+  assert.match(html, /fetch\('\.\/sw\.js', \{ cache: 'no-store' \}\)/);
   assert.match(sw, /update-check/);
   const a = loadApp();
   assert.match(a.run('TRACKS[0].audioNote'), /غير موثقين/);
@@ -401,4 +403,70 @@ test('start-lessons section is first in each track, all lessons in order, before
   assert.match(html, /Choose a lesson from \$1 lessons/);
   assert.match(html, /Start \$1 lessons/);
   assert.match(html, /All \$1 lessons in order/);
+});
+
+test('update loop regression: new SW installs fresh shell, never poisoned by old cache', async () => {
+  // Versions in page and worker must agree, or the button shows forever.
+  const pageVer = html.match(/APP_SW_CACHE = '(es-so-app-v\d+)'/)[1];
+  const swVer = sw.match(/APP_CACHE = '(es-so-app-v\d+)'/)[1];
+  assert.equal(pageVer, swVer);
+  // Install must bypass old cache-first handler + HTTP cache.
+  assert.doesNotMatch(sw, /cache\.add\(/);
+  assert.match(sw, /update-check=' \+ APP_CACHE/);
+  assert.match(sw, /cache: 'no-store'/);
+  // Update click fetches fresh shell with the bypass marker and writes it
+  // into app-shell caches only (audio/settings/progress untouched).
+  assert.match(html, /index\.html\?update-check=' \+ Date\.now\(\)/);
+  assert.match(html, /k\.indexOf\('es-so-app-'\) === 0/);
+  // Cloudflare: shell and worker always revalidate.
+  const headers = fs.readFileSync(path.join(root, '_headers'), 'utf8');
+  assert.match(headers, /\/sw\.js\n {2}Cache-Control: no-cache/);
+  assert.match(headers, /\/index\.html\n {2}Cache-Control: no-cache/);
+
+  // Functional: run sw.js install with a poisoned old cache. The network
+  // serves the fresh shell only to update-check requests; plain requests
+  // get the stale page (what the old cache-first handler returned).
+  const stores = new Map([['es-so-app-v18', new Map([
+    ['./index.html', 'OLD-PAGE'], ['./', 'OLD-PAGE']])],
+    ['es-so-audio-v1', new Map([['a', 'audio']])]]);
+  const cachesMock = {
+    open: async name => {
+      if (!stores.has(name)) stores.set(name, new Map());
+      const m = stores.get(name);
+      return { put: async (u, r) => m.set(String(u), await r.text()),
+               match: async u => m.get(String(u)),
+               keys: async () => [...m.keys()].map(url => ({ url })),
+               delete: async u => m.delete(String(u)) };
+    },
+    keys: async () => [...stores.keys()],
+    delete: async name => stores.delete(name),
+    match: async () => undefined
+  };
+  const handlers = {};
+  const selfMock = { addEventListener: (t, fn) => { handlers[t] = fn; },
+    skipWaiting: async () => {}, clients: { claim: async () => {} },
+    registration: { scope: 'https://kalamna-app.pages.dev/' },
+    location: { origin: 'https://kalamna-app.pages.dev' } };
+  const fetchMock = async (url, opts) => {
+    const u = String(url);
+    const fresh = u.includes('update-check=') && opts && opts.cache === 'no-store';
+    return { ok: true, text: async () => fresh ? 'FRESH-' + u.split('?')[0] : 'OLD-PAGE',
+             clone() { return this; } };
+  };
+  const ctx = vm.createContext({ self: selfMock, caches: cachesMock, fetch: fetchMock,
+    URL, Response, console, setTimeout });
+  vm.runInContext(sw, ctx);
+  let installDone;
+  handlers.install({ waitUntil: p => { installDone = p; } });
+  await installDone;
+  const newCache = stores.get(swVer);
+  assert.ok(newCache, 'new cache created');
+  assert.equal(newCache.get('./index.html'), 'FRESH-./index.html');
+  assert.equal(newCache.get('./'), 'FRESH-./');
+  // Activate: old app cache removed, audio cache preserved.
+  let activateDone;
+  handlers.activate({ waitUntil: p => { activateDone = p; } });
+  await activateDone;
+  assert.equal(stores.has('es-so-app-v18'), false);
+  assert.equal(stores.get('es-so-audio-v1').get('a'), 'audio');
 });

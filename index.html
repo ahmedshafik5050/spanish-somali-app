@@ -3291,7 +3291,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'es-so-app-v18';
+      var APP_SW_CACHE = 'es-so-app-v19';
       // The update button occupies the install button's slot: it appears
       // there only when a genuinely newer version exists, and after the
       // update + reload it hides again and the install button returns
@@ -3388,23 +3388,51 @@
           if (window.showToast) showToast(msg);
           else btn.textContent = 'تعذر التحديث — النسخة الحالية شغالة';
         }
-        // Confirm the network can actually serve the app before touching
-        // anything; offline, keep the current cached app fully intact.
-        fetch('./index.html', { cache: 'no-store' }).then(function (r) {
+        // Fetch the fresh shell bypassing every cache layer: the
+        // update-check marker makes the controlling worker go straight
+        // to the network, and no-store bypasses the HTTP cache. A plain
+        // fetch('./index.html') was answered cache-first with the OLD
+        // page, so the check passed while nothing actually updated and
+        // the button came back after every reload. Offline, keep the
+        // current cached app fully intact.
+        fetch('./index.html?update-check=' + Date.now(), { cache: 'no-store' }).then(function (r) {
           if (!r.ok) throw new Error('update fetch ' + r.status);
-          if (!('serviceWorker' in navigator)) { window.location.reload(); return null; }
-          return navigator.serviceWorker.getRegistration().then(function (reg) {
-            if (!reg) { window.location.reload(); return; }
-            return reg.update().then(function () {
-              var waiting = reg.waiting;
-              if (!waiting) { window.location.reload(); return; }
-              var reloaded = false;
-              function reloadOnce() { if (!reloaded) { reloaded = true; window.location.reload(); } }
-              navigator.serviceWorker.addEventListener('controllerchange', reloadOnce);
-              waiting.postMessage({ type: 'SKIP_WAITING' });
-              // The new worker cleans the old app-shell cache itself on
-              // activation; audio/progress caches are never deleted here.
-              setTimeout(reloadOnce, 6000);
+          return r.text();
+        }).then(function (freshHtml) {
+          // Write the fresh shell into every app-shell cache under both
+          // keys, so the reload below is served the new version even if
+          // the new worker has not activated yet. Audio/settings caches
+          // and localStorage progress are never touched.
+          var writeShell = ('caches' in window)
+            ? caches.keys().then(function (keys) {
+                var appKeys = keys.filter(function (k) { return k.indexOf('es-so-app-') === 0; });
+                if (appKeys.indexOf(APP_SW_CACHE) < 0) appKeys.push(APP_SW_CACHE);
+                return Promise.all(appKeys.map(function (k) {
+                  return caches.open(k).then(function (cache) {
+                    var make = function () {
+                      return new Response(freshHtml, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+                    };
+                    return Promise.all([
+                      cache.put('./index.html', make()).catch(function () {}),
+                      cache.put('./', make()).catch(function () {})
+                    ]);
+                  }).catch(function () {});
+                }));
+              }).catch(function () {})
+            : Promise.resolve();
+          return writeShell.then(function () {
+            if (!('serviceWorker' in navigator)) { window.location.reload(); return null; }
+            return navigator.serviceWorker.getRegistration().then(function (reg) {
+              if (!reg) { window.location.reload(); return; }
+              return reg.update().catch(function () {}).then(function () {
+                var waiting = reg.waiting;
+                if (!waiting) { window.location.reload(); return; }
+                var reloaded = false;
+                function reloadOnce() { if (!reloaded) { reloaded = true; window.location.reload(); } }
+                navigator.serviceWorker.addEventListener('controllerchange', reloadOnce);
+                waiting.postMessage({ type: 'SKIP_WAITING' });
+                setTimeout(reloadOnce, 6000);
+              });
             });
           });
         }).catch(function () {
