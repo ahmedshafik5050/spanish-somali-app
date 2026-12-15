@@ -208,3 +208,110 @@ test('language switch persists and swaps content/pronunciation', () => {
   assert.equal(b.run('TRACKS[0].nameAr'), 'الإسبانية');
   assert.equal(b.document.documentElement.dir, 'rtl');
 });
+
+test('daily challenge is a retrieval test: wrong counts as attempt, not mastery', () => {
+  const a = loadApp();
+  a.run('view={name:"extra",track:"so",mode:"daily"}; initExtra("so","daily"); render(false);');
+  assert.match(a.app.innerHTML, /data-extra-daily-answer/);
+  assert.doesNotMatch(a.app.innerHTML, /data-extra-daily-check/);
+  const item = a.run('dailyItems(trackById("so"))[0]');
+  const opts = a.run(`dailyOptionsFor(trackById("so"), dailyItems(trackById("so"))[0])`);
+  assert.equal(opts.length, 3);
+  assert.ok(opts.includes(item.card.meaning));
+  const wrongIdx = opts.findIndex(o => o !== item.card.meaning);
+  a.click({ '[data-extra-daily-answer]': a.btn({ 'data-extra-daily-answer': `${item.card.id}:${wrongIdx}` }) });
+  assert.ok(a.run(`progress.dailyProgress[todayKey()+":so"].includes("${item.card.id}")`));
+  assert.equal(a.run(`!!progress.known["so:${item.card.id}"]`), false);
+  assert.equal(a.run(`!!progress.srs["so:${item.card.id}"]`), false);
+  // locked: answering again does not duplicate
+  a.click({ '[data-extra-daily-answer]': a.btn({ 'data-extra-daily-answer': `${item.card.id}:0` }) });
+  assert.equal(a.run(`progress.dailyProgress[todayKey()+":so"].length`), 1);
+  // finish remaining four, then completion requires all five
+  const rest = a.run('dailyItems(trackById("so")).slice(1).map(x=>x.card.id)');
+  for (const id of rest) a.click({ '[data-extra-daily-answer]': a.btn({ 'data-extra-daily-answer': `${id}:0` }) });
+  a.click({ '[data-extra-daily-done]': a.btn({ 'data-extra-daily-done': '1' }) });
+  assert.equal(a.run('progress.daily[todayKey()+":so"]'), true);
+});
+
+test('writing stats are not double-counted and reveal is not a correct recall', () => {
+  const a = loadApp();
+  a.run('view={name:"extra",track:"es",mode:"writing"}; initExtra("es","writing"); render(false);');
+  const target = a.run('extraState.writePool[0].target');
+  a.els['extra-write-input'] = a.btn({}); a.els['extra-write-input'].value = target;
+  // render() recreates input lookup via getElementById stub; set value after
+  a.run('document.getElementById("extra-write-input").value = extraState.writePool[0].target;');
+  a.click({ '[data-extra-write-check]': a.btn({ 'data-extra-write-check': '1' }) });
+  a.run('document.getElementById("extra-write-input").value = extraState.writePool[0].target;');
+  a.click({ '[data-extra-write-check]': a.btn({ 'data-extra-write-check': '1' }) });
+  assert.equal(a.run('progress.writing.es.attempts'), 1);
+  assert.equal(a.run('progress.writing.es.correct'), 1);
+  // next item: reveal first, then check must not count
+  a.click({ '[data-extra-write-next]': a.btn({ 'data-extra-write-next': '1' }) });
+  a.click({ '[data-extra-write-show]': a.btn({ 'data-extra-write-show': '1' }) });
+  a.run('document.getElementById("extra-write-input").value = extraState.writePool[extraState.writeIdx].target;');
+  a.click({ '[data-extra-write-check]': a.btn({ 'data-extra-write-check': '1' }) });
+  assert.equal(a.run('progress.writing.es.attempts'), 1);
+  assert.equal(a.run('progress.writing.es.correct'), 1);
+});
+
+test('render preserves focus by stable key and controls are labelled', () => {
+  const a = loadApp();
+  a.run('view={name:"extra",track:"so",mode:"daily"}; initExtra("so","daily"); render(false);');
+  const key = a.app.innerHTML.match(/data-focus-key="([^"]+)"/)[1];
+  const active = a.btn({ 'data-focus-key': key });
+  a.document.activeElement = active;
+  a.run('render(false)');
+  assert.equal(a.app._focused?.attrs['data-focus-key'], key);
+  a.run('view={name:"extra",track:"es",mode:"srs"}; initExtra("es","srs"); render(false);');
+  assert.match(a.app.innerHTML, /mic-btn[^>]*aria-label=/);
+  a.run('view={name:"home"}; render(false);');
+  assert.match(a.app.innerHTML, /id="reminder-time" aria-label=/);
+  assert.match(a.app.innerHTML, /غير مراجع من ناطق أصلي/);
+});
+
+test('update notice: shows with button, dismiss hides notice only, no repeat same session/version', () => {
+  const a = loadApp();
+  a.run('showUpdateButton("es-so-app-v99")');
+  assert.equal(a.els['update-notice'].hidden, false);
+  assert.equal(a.els['update-app-btn'].hidden, false);
+  assert.equal(a.els['install-app-btn'].hidden, true);
+  assert.match(a.els['update-notice-text'].textContent, /تحديث جديد/);
+  // dismiss
+  a.els['update-notice-close'].handlers.click.forEach(fn => fn());
+  assert.equal(a.els['update-notice'].hidden, true);
+  assert.equal(a.els['update-app-btn'].hidden, false);
+  // same version again in same session: notice stays dismissed, button remains
+  a.run('showUpdateButton("es-so-app-v99")');
+  assert.equal(a.els['update-notice'].hidden, true);
+  assert.equal(a.els['update-app-btn'].hidden, false);
+  // newer version: notice returns, in English after language switch
+  a.run('setUILang("en"); showUpdateButton("es-so-app-v100")');
+  assert.equal(a.els['update-notice'].hidden, false);
+  assert.match(a.els['update-notice-text'].textContent, /update is available/i);
+  assert.equal(a.els['update-notice-now'].textContent, 'Update now');
+  // after update completes / no update: both hide, install returns
+  a.run('hideUpdateButton()');
+  assert.equal(a.els['update-notice'].hidden, true);
+  assert.equal(a.els['update-app-btn'].hidden, true);
+  assert.equal(a.els['install-app-btn'].hidden, false);
+  // update-now triggers the update button
+  let clicked = false;
+  a.els['update-app-btn'].click = () => { clicked = true; };
+  a.els['update-notice-now'].handlers.click.forEach(fn => fn());
+  assert.equal(clicked, true);
+});
+
+test('share link, honest audio notes and update-check caching', () => {
+  assert.doesNotMatch(html, /ahmedshafik5050\.github\.io\/spanish-somali-app/);
+  assert.match(html, /https:\/\/kalamna-app\.pages\.dev\//);
+  assert.doesNotMatch(html, /update-check=' \+ Date\.now/);
+  assert.match(sw, /update-check/);
+  const a = loadApp();
+  assert.match(a.run('TRACKS[0].audioNote'), /غير موثقين/);
+  assert.match(a.run('TRACKS[1].audioNote'), /CC-BY-NC 4\.0/);
+  assert.match(a.run('TRACKS[1].audioNote'), /غير مراجع من ناطق أصلي/);
+  const sources = fs.readFileSync(path.join(root, 'AUDIO-SOURCES.md'), 'utf8');
+  assert.match(sources, /so-071/);
+  assert.match(sources, /AI-generated/);
+  assert.match(sources, /not recorded/i);
+});

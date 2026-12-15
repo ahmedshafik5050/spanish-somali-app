@@ -1,4 +1,4 @@
-const APP_CACHE = 'es-so-app-v12';
+const APP_CACHE = 'es-so-app-v13';
 const AUDIO_CACHE = 'es-so-audio-v1';
 const SETTINGS_CACHE = 'es-so-settings-v1';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
@@ -51,7 +51,9 @@ self.addEventListener('fetch', (event) => {
           // Audio JSON packages are transport only; the extracted MP3 in
           // AUDIO_CACHE is the single authoritative offline copy, so do
           // not cache the package as a second duplicate.
-          if (!isAudioPackage) {
+          // Never cache update checks (fixed URL + no-store from the page;
+          // legacy ?update-check= URLs must not accumulate cache entries).
+          if (!isAudioPackage && !url.searchParams.has('update-check')) {
             const write = caches.open(APP_CACHE)
               .then((cache) => cache.put(event.request, copy))
               .catch(() => {});
