@@ -240,11 +240,11 @@
       function showToast(msg) {
         var t = document.getElementById("toast");
         t.innerHTML = "";
-        t.appendChild(document.createTextNode(typeof translateUIText === "function" ? translateUIText(msg) : msg));
+        t.appendChild(document.createTextNode(translateUIText(msg)));
         var b = document.createElement("button");
         b.type = "button";
-        b.textContent = (typeof UI_LANG !== "undefined" && UI_LANG === "en") ? "OK" : "تمام";
-        b.setAttribute("aria-label", (typeof UI_LANG !== "undefined" && UI_LANG === "en") ? "Close notification" : "إغلاق التنبيه");
+        b.textContent = UI_LANG === "en" ? "OK" : "تمام";
+        b.setAttribute("aria-label", UI_LANG === "en" ? "Close notification" : "إغلاق التنبيه");
         b.addEventListener("click", function () { t.classList.remove("show"); });
         t.appendChild(b);
         t.classList.add("show");
@@ -508,13 +508,10 @@
       var I18N = {
         "كلامنا": "Kalamna",
         "تعلّم الإسبانية والصومالية بالعربي": "Learn Spanish and Somali",
-        "🔗 مشاركة الرابط": "🔗 Share link",
-        "⬇️ تثبيت التطبيق": "⬇️ Install app",
         "🔄 حدّث التطبيق": "🔄 Update app",
         "جاري التحديث…": "Updating…",
         "تعذر التحديث — النسخة الحالية شغالة": "Update failed — current version still works",
         "تمام": "OK",
-        "✅ التطبيق اتثبت بنجاح! افتحه من أيقونته على الشاشة الرئيسية.": "✅ App installed! Open it from its icon on your home screen.",
         "للتثبيت: دوس على قائمة كروم (التلات نقط ⋮) فوق، وبعدين اختار «Install app / تثبيت التطبيق».": "To install: tap the Chrome menu (three dots ⋮) at the top, then choose “Install app”.",
         "للتثبيت على آيفون/آيباد: افتح الرابط في Safari، دوس زر المشاركة (المربع والسهم لفوق)، وبعدين اختار «Add to Home Screen / إضافة إلى الشاشة الرئيسية».": "To install on iPhone/iPad: open the link in Safari, tap the Share button (square with arrow), then choose “Add to Home Screen”.",
         "أهلًا بيك في": "Welcome to",
@@ -604,7 +601,6 @@
         "تغيير المواضيع": "Change topics",
         "ممتاز! أتقنت المواضيع دي.": "Excellent! You mastered these topics.",
         "كويس! راجع اللي غلطت فيه وحاول تاني.": "Good! Review what you missed and try again.",
-        "🎧 تحدي الاستماع": "🎧 Listening challenge",
         "ودنك بقت قوية! سمعت كل حاجة صح.": "Your ear is strong! You heard everything correctly.",
         "ممتاز — ودنك بتتعود على اللغة بسرعة.": "Excellent — your ear is getting used to the language fast.",
         "كويس! كل مرة هتسمع أسرع. جرّب جولة تانية.": "Good! You will hear faster each time. Try another round.",
@@ -756,7 +752,7 @@
         [/^التاريخ: (.+)$/, "Date: $1"],
         [/^🏆 شهادة إتمام دورة «كلامنا» لتعلم (.+): أنهيت (\d+) من (\d+) دروس، وعارف (\d+) من (\d+) بطاقة\. جرّب «كلامنا» لتعلّم الإسبانية والصومالية بالعربي: (.+)$/, "🏆 Kalamna course completion certificate for learning $1: I finished $2 of $3 lessons and know $4 of $5 cards. Try Kalamna to learn Spanish and Somali: $6"],
         [/^التذكير مفعّل حوالين الساعة (.+) \(الخلفية لا تضمن الوقت الدقيق\)\.(.*)$/, "Reminder is on around $1 (background delivery does not guarantee the exact time).$2"],
-        [/^ الإشعار والتطبيق مقفول تمامًا يحتاج خادم Push؛ على GitHub Pages التذكير يعمل عند فتح التطبيق وبينما هو مفتوح، وقد يعمل دوريًا في الخلفية فقط إن دعم المتصفح Periodic Background Sync\.$/, " Notifications while the app is fully closed need a push server; here the reminder works when you open the app and while it is open, and may run periodically in the background only if your browser supports Periodic Background Sync."],
+        [/ الإشعار والتطبيق مقفول تمامًا يحتاج خادم Push؛ على GitHub Pages التذكير يعمل عند فتح التطبيق وبينما هو مفتوح، وقد يعمل دوريًا في الخلفية فقط إن دعم المتصفح Periodic Background Sync\.$/, " Notifications while the app is fully closed need a push server; here the reminder works when you open the app and while it is open, and may run periodically in the background only if your browser supports Periodic Background Sync."],
         [/^✅ الأصوات محفوظة على الجهاز \((.+)\)$/, "✅ Audio saved on device ($1)"],
         [/^محفوظ (\d+) من (\d+) صوت · الحجم الكلي (.+)$/, "Saved $1 of $2 sounds · total size $3"],
         [/^الأصوات المحفوظة على الجهاز: (\d+) تسجيلًا\. تحديث التطبيق لا يمسح كاش الأصوات\.$/, "Audio saved on device: $1 recordings. Updating the app does not erase the audio cache."],
@@ -813,14 +809,9 @@
         [/^تدمج الملف مع تقدمك الحالي وتاخد الأفضل من كل واحد؟\nموافق = دمج، إلغاء = ما تعملش حاجة\.$/, "Merge the file with your current progress and keep the best of each?\nOK = merge, Cancel = do nothing."],
         [/^قسم (.+)$/, "$1 section"],
         [/^التذكير اليومي مش مفعّل\. الإشعار والتطبيق مقفول تمامًا يحتاج خادم Push؛ على GitHub Pages التذكير يعمل عند فتح التطبيق وبينما هو مفتوح، وقد يعمل دوريًا في الخلفية فقط إن دعم المتصفح Periodic Background Sync\.$/, "Daily reminder is off. Notifications while the app is fully closed need a push server; here the reminder works when you open the app and while it is open, and may run periodically in the background only if your browser supports Periodic Background Sync."],
-        [/^التذكير مفعّل حوالين الساعة (.+) \(الخلفية لا تضمن الوقت الدقيق\)\. الإشعار والتطبيق مقفول تمامًا يحتاج خادم Push؛ على GitHub Pages التذكير يعمل عند فتح التطبيق وبينما هو مفتوح، وقد يعمل دوريًا في الخلفية فقط إن دعم المتصفح Periodic Background Sync\.$/, "Reminder is on around $1 (background delivery does not guarantee the exact time). Notifications while the app is fully closed need a push server; here the reminder works when you open the app and while it is open, and may run periodically in the background only if your browser supports Periodic Background Sync."],
         [/^دورك (\d+) من (\d+) · الطرف التاني قال:$/, "Your turn $1 of $2 · The other person said:"]
       ];
       var I18N_ATTRS = {
-        "اسم التطبيق: كلامنا": "App name: Kalamna",
-        "مشاركة رابط التطبيق": "Share app link",
-        "تثبيت التطبيق": "Install app",
-        "حدث التطبيق": "Update app",
         "إغلاق رسالة التثبيت": "Close install message",
         "إغلاق إرشاد التثبيت": "Close install help",
         "إغلاق التنبيه": "Close notification",
@@ -839,7 +830,6 @@
         "البطاقة التالية": "Next card",
         "تأكيد إجابات الاختبار": "Check quiz answers",
         "إعادة الاختبار بترتيب عشوائي جديد": "Retake quiz in a new random order",
-        "إعادة الاختبار": "Retake quiz",
         "أقسام الدرس": "Lesson sections",
         "الدرس منتهي": "Lesson finished",
         "علّم الدرس كمنتهي": "Mark lesson as finished",
@@ -848,8 +838,7 @@
         "ابدأ اختبار المواضيع المختارة": "Start chosen topics quiz",
         "تأكيد إجابات اختبار المواضيع": "Check topic quiz answers",
         "تغيير المواضيع المختارة": "Change chosen topics",
-        "جولة جديدة من تحدي الاستماع": "New listening challenge round",
-        "ارجع للدروس": "Back to lessons"
+        "جولة جديدة من تحدي الاستماع": "New listening challenge round"
       };
       function translateUIText(s) {
         if (UI_LANG !== "en" || !s) return s;
@@ -887,7 +876,9 @@
           var els = (root || document.body).querySelectorAll ? (root || document.body).querySelectorAll("[aria-label],[placeholder],[title]") : [];
           els.forEach(function (el) {
             ["aria-label", "placeholder", "title"].forEach(function (a) {
-              if (el.hasAttribute(a)) el.setAttribute(a, translateAttrText(el.getAttribute(a)));
+              if (!el.hasAttribute(a)) return;
+              var v = translateAttrText(el.getAttribute(a));
+              if (v !== el.getAttribute(a)) el.setAttribute(a, v);
             });
           });
         } finally { i18nApplying = false; }
@@ -911,48 +902,52 @@
         if (cur) { if (syll.length) syll[syll.length - 1] += cur; else syll.push(cur); }
         return syll.join("-");
       }
-      function respellSpanish(text) {
+      function applyRespellRules(w, rules) {
+        rules.forEach(function (r) { w = w.replace(r[0], r[1]); });
+        return w;
+      }
+      function respellWords(text, convert) {
         return text.replace(/[¿?¡!.,;:"]/g, "").split(/\s+/).filter(Boolean).map(function (w0) {
-          var w = w0.toLowerCase()
-            .replace(/á/g, "a").replace(/é/g, "e").replace(/í/g, "i").replace(/ó/g, "o").replace(/ú/g, "u").replace(/ü/g, "u");
-          w = w.replace(/ch/g, "\u0001").replace(/ll/g, "\u0002").replace(/ñ/g, "\u0003")
-               .replace(/qu/g, "k").replace(/gü/g, "gw")
-               .replace(/gu([ei])/g, "g$1")
-               .replace(/c([ei])/g, "s$1").replace(/c/g, "k")
-               .replace(/z/g, "s").replace(/j/g, "h")
-               .replace(/g([ei])/g, "h$1")
-               .replace(/h/g, "").replace(/v/g, "b").replace(/x/g, "ks");
-          // diphthongs first, then single vowels (English-friendly values)
-          w = w.replace(/ie/g, "\u0010").replace(/io/g, "\u0011").replace(/ia/g, "\u0012")
-               .replace(/ue/g, "\u0013").replace(/ua/g, "\u0014").replace(/ui/g, "\u0015")
-               .replace(/iu/g, "\u0016").replace(/ei/g, "\u0017").replace(/ai/g, "\u0018")
-               .replace(/oi/g, "\u0019").replace(/au/g, "\u001a").replace(/eu/g, "\u001b")
-               .replace(/a/g, "ah").replace(/e/g, "eh").replace(/i/g, "ee")
-               .replace(/o/g, "oh").replace(/u/g, "oo");
-          w = w.replace(/\u0010/g, "yeh").replace(/\u0011/g, "yoh").replace(/\u0012/g, "yah")
-               .replace(/\u0013/g, "weh").replace(/\u0014/g, "wah").replace(/\u0015/g, "wee")
-               .replace(/\u0016/g, "yoo").replace(/\u0017/g, "ay").replace(/\u0018/g, "ai")
-               .replace(/\u0019/g, "oy").replace(/\u001a/g, "ow").replace(/\u001b/g, "eh-oo")
-               .replace(/\u0001/g, "ch").replace(/\u0002/g, "y").replace(/\u0003/g, "ny");
-          if (w === "y") w = "ee";
-          return syllabifyRespell(w);
+          return syllabifyRespell(convert(w0.toLowerCase()));
         }).join(" ");
       }
+      function respellSpanish(text) {
+        return respellWords(text, function (w) {
+          w = applyRespellRules(w, [
+            [/á/g, "a"], [/é/g, "e"], [/í/g, "i"], [/ó/g, "o"], [/ú/g, "u"], [/ü/g, "u"],
+            [/ch/g, "\u0001"], [/ll/g, "\u0002"], [/ñ/g, "\u0003"],
+            [/qu/g, "k"], [/gü/g, "gw"], [/gu([ei])/g, "g$1"],
+            [/c([ei])/g, "s$1"], [/c/g, "k"], [/z/g, "s"], [/j/g, "h"],
+            [/g([ei])/g, "h$1"], [/h/g, ""], [/v/g, "b"], [/x/g, "ks"],
+            // diphthongs first, then single vowels (English-friendly values)
+            [/ie/g, "\u0010"], [/io/g, "\u0011"], [/ia/g, "\u0012"],
+            [/ue/g, "\u0013"], [/ua/g, "\u0014"], [/ui/g, "\u0015"],
+            [/iu/g, "\u0016"], [/ei/g, "\u0017"], [/ai/g, "\u0018"],
+            [/oi/g, "\u0019"], [/au/g, "\u001a"], [/eu/g, "\u001b"],
+            [/a/g, "ah"], [/e/g, "eh"], [/i/g, "ee"], [/o/g, "oh"], [/u/g, "oo"],
+            [/\u0010/g, "yeh"], [/\u0011/g, "yoh"], [/\u0012/g, "yah"],
+            [/\u0013/g, "weh"], [/\u0014/g, "wah"], [/\u0015/g, "wee"],
+            [/\u0016/g, "yoo"], [/\u0017/g, "ay"], [/\u0018/g, "ai"],
+            [/\u0019/g, "oy"], [/\u001a/g, "ow"], [/\u001b/g, "eh-oo"],
+            [/\u0001/g, "ch"], [/\u0002/g, "y"], [/\u0003/g, "ny"]
+          ]);
+          return w === "y" ? "ee" : w;
+        });
+      }
       function respellSomali(text) {
-        return text.replace(/[¿?¡!.,;:"]/g, "").split(/\s+/).filter(Boolean).map(function (w0) {
-          var w = w0.toLowerCase();
-          w = w.replace(/dh/g, "\u0001").replace(/sh/g, "\u0002").replace(/kh/g, "\u0003")
-               .replace(/c/g, "'").replace(/x/g, "h").replace(/q/g, "k");
+        return respellWords(text, function (w) {
           // double vowels are held longer; ii/uu shift value for English readers
-          w = w.replace(/aa/g, "\u0010").replace(/ee/g, "\u0011").replace(/ii/g, "\u0012")
-               .replace(/oo/g, "\u0013").replace(/uu/g, "\u0014")
-               .replace(/a/g, "a").replace(/e/g, "eh").replace(/i/g, "i")
-               .replace(/o/g, "oh").replace(/u/g, "u");
-          w = w.replace(/\u0010/g, "aa").replace(/\u0011/g, "eh").replace(/\u0012/g, "ee")
-               .replace(/\u0013/g, "oh").replace(/\u0014/g, "oo")
-               .replace(/\u0001/g, "d").replace(/\u0002/g, "sh").replace(/\u0003/g, "kh");
-          return syllabifyRespell(w);
-        }).join(" ");
+          return applyRespellRules(w, [
+            [/dh/g, "\u0001"], [/sh/g, "\u0002"], [/kh/g, "\u0003"],
+            [/c/g, "'"], [/x/g, "h"], [/q/g, "k"],
+            [/aa/g, "\u0010"], [/ee/g, "\u0011"], [/ii/g, "\u0012"],
+            [/oo/g, "\u0013"], [/uu/g, "\u0014"],
+            [/e/g, "eh"], [/o/g, "oh"],
+            [/\u0010/g, "aa"], [/\u0011/g, "eh"], [/\u0012/g, "ee"],
+            [/\u0013/g, "oh"], [/\u0014/g, "oo"],
+            [/\u0001/g, "d"], [/\u0002/g, "sh"], [/\u0003/g, "kh"]
+          ]);
+        });
       }
       function latinPron(trackId, target) {
         return trackId === "es" ? respellSpanish(target) : respellSomali(target);
@@ -967,7 +962,7 @@
       function applyContentLang() {
         if (!ORIG_TRACKS) { ORIG_TRACKS = cloneData(TRACKS); ORIG_EXTRA = cloneData(EXTRA); }
         var srcT = cloneData(ORIG_TRACKS), srcE = cloneData(ORIG_EXTRA);
-        if (UI_LANG === "en" && typeof EN_CONTENT !== "undefined") {
+        if (UI_LANG === "en") {
           srcT.forEach(function (track) {
             var en = EN_CONTENT[track.id]; if (!en) return;
             track.nameAr = track.id === "es" ? "Spanish" : "Somali";
@@ -1030,12 +1025,16 @@
           : "كلامنا — تعلّم الإسبانية والصومالية بالعربي من الصفر، بدروس وحوارات وبطاقات واختبارات وتسجيلات صوتية.");
         var brand = document.querySelector(".app-brand");
         if (brand) { brand.textContent = en ? "Kalamna" : "كلامنا"; brand.setAttribute("aria-label", en ? "App name: Kalamna" : "اسم التطبيق: كلامنا"); }
-        var share = document.getElementById("share-app-btn");
-        if (share && share.textContent.indexOf("✅") < 0) { share.textContent = en ? "🔗 Share link" : "🔗 مشاركة الرابط"; share.setAttribute("aria-label", en ? "Share app link" : "مشاركة رابط التطبيق"); }
-        var install = document.getElementById("install-app-btn");
-        if (install) { install.textContent = en ? "⬇️ Install app" : "⬇️ تثبيت التطبيق"; install.setAttribute("aria-label", en ? "Install app" : "تثبيت التطبيق"); }
-        var upd = document.getElementById("update-app-btn");
-        if (upd && upd.textContent.indexOf("…") < 0) { upd.textContent = en ? "🔄 Update app" : "🔄 حدّث التطبيق"; upd.setAttribute("aria-label", en ? "Update app" : "حدث التطبيق"); }
+        // [id, Arabic text, English text, Arabic label, English label, skip-while-showing]
+        [["share-app-btn", "🔗 مشاركة الرابط", "🔗 Share link", "مشاركة رابط التطبيق", "Share app link", "✅"],
+         ["install-app-btn", "⬇️ تثبيت التطبيق", "⬇️ Install app", "تثبيت التطبيق", "Install app", null],
+         ["update-app-btn", "🔄 حدّث التطبيق", "🔄 Update app", "حدث التطبيق", "Update app", "…"]
+        ].forEach(function (row) {
+          var btn = document.getElementById(row[0]);
+          if (!btn || (row[5] && btn.textContent.indexOf(row[5]) >= 0)) return;
+          btn.textContent = en ? row[2] : row[1];
+          btn.setAttribute("aria-label", en ? row[4] : row[3]);
+        });
         var langBtn = document.getElementById("ui-lang-btn");
         if (langBtn) {
           langBtn.textContent = en ? "العربية" : "English";
@@ -3034,7 +3033,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'es-so-app-v11';
+      var APP_SW_CACHE = 'es-so-app-v12';
       // The update button occupies the install button's slot: it appears
       // there only when a genuinely newer version exists, and after the
       // update + reload it hides again and the install button returns
@@ -3212,7 +3211,7 @@
         });
 
         shareBtn.addEventListener("click", function () {
-          var shareEn = document.documentElement.lang === "en";
+          var shareEn = UI_LANG === "en";
           var shareData = {
             title: shareEn ? "Kalamna | Learn Spanish and Somali" : "كلامنا | تعلّم الإسبانية والصومالية بالعربي",
             text: shareEn ? "Kalamna is a free app to learn Spanish and Somali from zero, with lessons, dialogues and real native recordings" : "«كلامنا» تطبيق مجاني لتعلّم الإسبانية والصومالية بالعربي من الصفر، بدروس وحوارات وبأصوات ناطقين حقيقيين",
@@ -3220,7 +3219,7 @@
           };
           function copied() {
             var old = shareBtn.textContent;
-            shareBtn.textContent = document.documentElement.lang === "en" ? "✅ Link copied" : "✅ اتنسخ الرابط";
+            shareBtn.textContent = UI_LANG === "en" ? "✅ Link copied" : "✅ اتنسخ الرابط";
             setTimeout(function () { shareBtn.textContent = old; }, 2000);
           }
           function copyFallback() {
@@ -3238,7 +3237,7 @@
             try { okCopy = document.execCommand("copy"); } catch (e) { okCopy = false; }
             document.body.removeChild(ta);
             if (okCopy) copied();
-            else window.prompt(document.documentElement.lang === "en" ? "Copy the app link manually:" : "انسخ رابط التطبيق يدويًا:", APP_URL);
+            else window.prompt(UI_LANG === "en" ? "Copy the app link manually:" : "انسخ رابط التطبيق يدويًا:", APP_URL);
           }
           if (navigator.share) {
             navigator.share(shareData).catch(function (err) {
