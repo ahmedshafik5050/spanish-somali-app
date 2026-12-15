@@ -115,7 +115,7 @@
 
       /* lesson list */
       .lesson-btn {
-        display: flex; width: 100%; align-items: center; gap: 12px; text-align: right;
+        display: flex; width: 100%; align-items: center; gap: 12px; text-align: start;
         background: var(--surface); border: 1px solid var(--border); border-radius: 24px;
         padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06);
         transition: transform .1s ease;
@@ -147,7 +147,7 @@
       /* quiz */
       .opt {
         width: 100%; min-height: 48px; border-radius: 16px; padding: 8px 16px;
-        text-align: right; font-size: 16px; font-weight: 600;
+        text-align: start; font-size: 16px; font-weight: 600;
         background: var(--surface-alt); color: var(--text);
       }
       .opt:disabled { opacity: 1; }
@@ -161,7 +161,7 @@
         display: none;
       }
       #toast.show { display: block; }
-      #toast button { min-height: 36px; font-weight: 700; text-decoration: underline; color: #fff; margin-right: 10px; }
+      #toast button { min-height: 36px; font-weight: 700; text-decoration: underline; color: #fff; margin-inline-start: 10px; }
 
       /* share / install bar */
       .share-install-bar {
@@ -211,6 +211,7 @@
       <button type="button" id="share-app-btn" aria-label="مشاركة رابط التطبيق">🔗 مشاركة الرابط</button>
       <button type="button" id="install-app-btn" aria-label="تثبيت التطبيق">⬇️ تثبيت التطبيق</button>
       <button type="button" id="update-app-btn" aria-label="حدث التطبيق" hidden>🔄 حدّث التطبيق</button>
+      <button type="button" id="ui-lang-btn" aria-label="Switch interface to English" lang="en">English</button>
     </div>
     <div class="installed-message" id="installed-message" role="status" aria-live="polite" hidden>
       <span>✅ التطبيق اتثبت بنجاح! افتحه من أيقونته على الشاشة الرئيسية.</span>
@@ -239,11 +240,11 @@
       function showToast(msg) {
         var t = document.getElementById("toast");
         t.innerHTML = "";
-        t.appendChild(document.createTextNode(msg));
+        t.appendChild(document.createTextNode(typeof translateUIText === "function" ? translateUIText(msg) : msg));
         var b = document.createElement("button");
         b.type = "button";
-        b.textContent = "تمام";
-        b.setAttribute("aria-label", "إغلاق التنبيه");
+        b.textContent = (typeof UI_LANG !== "undefined" && UI_LANG === "en") ? "OK" : "تمام";
+        b.setAttribute("aria-label", (typeof UI_LANG !== "undefined" && UI_LANG === "en") ? "Close notification" : "إغلاق التنبيه");
         b.addEventListener("click", function () { t.classList.remove("show"); });
         t.appendChild(b);
         t.classList.add("show");
@@ -498,6 +499,564 @@
       if (!progress.daily || typeof progress.daily !== "object") progress.daily = {};
       if (!progress.dailyProgress || typeof progress.dailyProgress !== "object") progress.dailyProgress = {};
       if (!progress.writing || typeof progress.writing !== "object") progress.writing = {};
+
+      var EN_CONTENT = {"es":{"lessons":{"es-1":{"title":"Greetings and introductions","intro":"The first step in any language: say hello, ask how someone is, and introduce yourself. Listen to each phrase and repeat it out loud — repeating is the fastest way to memorize.","tip":"The letter H is always silent in Spanish: Hola is pronounced “ola”. And the letter J is pronounced from the throat, like the “ch” in the Scottish word “loch”: ojo is pronounced “okho”."},"es-2":{"title":"Numbers from 1 to 8","intro":"You'll need numbers for prices, times, and phone numbers. Start from one to eight, and listen to how each number is pronounced and repeat it.","tip":"Cinco is pronounced “seen-ko” — the letter C before O sounds like a K. Before E or I, it is pronounced like “th” or “s”, depending on the country."},"es-3":{"title":"Family and home","intro":"Family and home words are among the most commonly used words. Notice that words are divided into masculine (el) and feminine (la) — and this is an important starting point in Spanish.","tip":"El is for masculine words and la is for feminine words: el padre (the father) and la madre (the mother). And mi means “my”: mi madre = my mother."},"es-4":{"title":"Food and drink","intro":"Food and drink words are ones you'll use every day — at home, in a restaurant, and at the market. Listen and repeat, and imagine yourself ordering in a restaurant.","tip":"The letters LL are pronounced close to a strong “y”: pollo (chicken) is pronounced “poy-yo”. And the letter Ñ is pronounced “ny”: mañana is pronounced “man-yana”."},"es-5":{"title":"Everyday survival phrases","intro":"These are the phrases that will save you in any situation: ask where something is, say you don't understand, find out the price, and apologize politely.","tip":"Questions in Spanish have an upside-down question mark ¿ at the beginning and a regular ? at the end — and you can also hear a question in the rising intonation at the end."},"es-6":{"title":"School and learning","intro":"School and time words are ones you'll use every day in your studies and appointments.","tip":"The letters LL and Ñ: the word año is pronounced “an-yo” — the letter Ñ is a blended “ny” sound."},"es-7":{"title":"Work, the market, and transport","intro":"Words for work, money, the market, and travel — the basics of any day out of the house.","tip":"The letter J is pronounced like a strong, throaty “h”: viaje is pronounced “bee-ah-heh”."},"es-8":{"title":"Nature and animals","intro":"The sun, the moon, the sea, and animals — the nature words all around you.","tip":"The letters RR and R: the word perro is pronounced “peh-rro”, with a rolled, trilled R."},"es-9":{"title":"Health, the body, and healthy food","intro":"Words for health, the doctor, and food — important at the doctor's and at the market.","tip":"The letter H is silent: hospital is pronounced “os-pee-TAL”."},"es-10":{"title":"Home and colors","intro":"Home furniture and colors — describe any place around you.","tip":"The letter V is pronounced close to a “b”: ventana is pronounced “ben-TAH-nah”."},"es-11":{"title":"Adjectives, feelings, and entertainment","intro":"Adjectives to describe everything with, and words for music and play.","tip":"The letter Ñ in pequeño is pronounced “ny”: “peh-KEH-nyo”."}},"meanings":{"مرحبًا":"Hello","صباح الخير":"Good morning","مساء الخير":"Good afternoon / good evening","ليلة سعيدة / تصبح على خير":"Good night","كيف حالك؟":"How are you?","بخير جدًا، شكرًا":"Very well, thank you","من فضلك":"Please","وداعًا":"Goodbye","اسمي أحمد":"My name is Ahmed","سعيد بلقائك / تشرّفت بك":"Nice to meet you / pleased to meet you","شكرًا":"Thank you","بخير جدًا":"Very well","ليلة سعيدة":"Good night","سعيد بلقائك":"Nice to meet you","تصبح على خير":"Good night","واحد (١)":"One (1)","اثنان (٢)":"Two (2)","ثلاثة (٣)":"Three (3)","أربعة (٤)":"Four (4)","خمسة (٥)":"Five (5)","ستة (٦)":"Six (6)","سبعة (٧)":"Seven (7)","ثمانية (٨)":"Eight (8)","عندي ثلاثة إخوة":"I have three brothers","الساعة الخامسة":"It's five o'clock","اثنان":"Two","خمسة":"Five","ثلاثة":"Three","ثمانية":"Eight","سبعة":"Seven","واحد":"One","أربعة":"Four","ستة":"Six","الساعة الثامنة":"It's eight o'clock","خمسة إخوة":"Five brothers","الأم":"Mother","الأب":"Father","الأخ":"Brother","الأخت":"Sister","الابن":"Son","الابنة":"Daughter","البيت":"House","العائلة":"Family","أمي في البيت":"My mother is at home","عندي أخت":"I have a sister","أبي في البيت":"My father is at home","عائلتي في البيت":"My family is at home","الماء":"Water","الخبز":"Bread","الحليب / اللبن":"Milk","الأرز":"Rice","الدجاج":"Chicken","التفاحة":"Apple","القهوة":"Coffee","الشاي":"Tea","أريد خبزًا وحليبًا":"I want bread and milk","القهوة ساخنة":"The coffee is hot","الحليب":"Milk","أريد ماءً":"I want water","أريد دجاجًا وأرزًا":"I want chicken and rice","نعم":"Yes","لا":"No","لا أفهم":"I don't understand","أين الحمّام؟":"Where is the bathroom?","بكم هذا؟ / كم ثمنه؟":"How much is this? / What does it cost?","عذرًا / آسف":"Excuse me / sorry","إلى اللقاء لاحقًا":"See you later","أين المحطة؟":"Where is the station?","شكرًا جزيلًا على مساعدتك":"Thank you very much for your help","عذرًا":"Excuse me","إلى اللقاء":"See you later","بكم هذا؟":"How much is this?","بكم المحطة؟":"How much is the station?","شكرًا على مساعدتك":"Thank you for your help","المدرسة":"School","كتاب":"Book","معلّم / أستاذ":"Teacher","طالب":"Student","قلم رصاص":"Pencil","ورق":"Paper","الوقت / الزمن":"Time","أسبوع":"Week","سنة / عام":"Year","اليوم":"Today","العمل / الشغل":"Work","المال / الفلوس":"Money","السوق":"Market","المتجر / المحل":"Store / shop","المدينة":"City","السيارة":"Car","الحافلة / الأتوبيس":"Bus","القطار":"Train","رحلة / سفر":"Trip / travel","غدًا / الصباح":"Tomorrow / morning","الشمس":"Sun","القمر":"Moon","البحر":"Sea","شجرة":"Tree","كلب":"Dog","قط":"Cat","طائر / عصفور":"Bird","فاكهة":"Fruit","بارد / البرد":"Cold","ساخن / حار":"Hot","الصحة":"Health","طبيب":"Doctor","المستشفى":"Hospital","الجسم":"Body","القلب":"Heart","الطعام / الأكل":"Food","خضار":"Vegetables","جبن":"Cheese","بيض":"Eggs","سمك":"Fish","البيت / المنزل":"House / home","الباب":"Door","النافذة / الشباك":"Window","الطاولة / الترابيزة":"Table","الكرسي":"Chair","السرير":"Bed","الملابس":"Clothes","حذاء":"Shoe","اللون":"Color","أحمر":"Red","أزرق":"Blue","أخضر":"Green","كبير":"Big","صغير":"Small","جديد":"New","جيّد / طيّب":"Good / kind","سريع":"Fast","بطيء":"Slow","سعيد":"Happy","صديق":"Friend"},"dialogues":[{"title":"At the restaurant","lines":[["Waiter","Good afternoon. What would you like to eat?"],["You","I'd like chicken with rice, please."],["Waiter","And to drink?"],["You","A glass of water, thank you."],["Waiter","Very well. I'll bring it to you right away."],["You","Perfect, thank you very much."]]},{"title":"At the doctor's","lines":[["Doctor","Good morning. What's wrong?"],["You","My head has been hurting since yesterday."],["Doctor","Do you have a fever too?"],["You","Yes, a little. I'm very tired."],["Doctor","Rest and take this medicine twice a day."],["You","All right, doctor. Thank you very much."]]},{"title":"At the bank and the government office","lines":[["Clerk","Good morning. How can I help you?"],["You","I'd like to open an account, please."],["Clerk","I need your passport and proof of address."],["You","Here are the documents."],["Clerk","Sign here, please."],["You","When will the card be ready?"]]},{"title":"With neighbors and transport","lines":[["Neighbor","Hello, I'm your neighbor. How are you?"],["You","Very well, thank you. And you?"],["Neighbor","Well. Do you go to work by bus?"],["You","Yes, I take the number five bus."],["Neighbor","The stop is at the end of the street."],["You","Thanks for your help. See you later!"]]}],"grammar":[{"title":"ser and estar: two verbs meaning “to be”","body":"ser is for identity, origin, and defining characteristics: Soy egipcio (I am Egyptian), Soy de Egipto (I am from Egypt), La casa es grande (The house is big). estar is for location and current state: Estoy cansado (I am tired now), Estoy en casa (I am at home), and Madrid está en España (Madrid is in Spain), even though its location is fixed. Important exceptions: ser is used for time, events, and where they take place (La fiesta es aquí — The party is here), and estar is used with adjectives whose meaning changes (ser listo = to be clever / estar listo = to be ready).","examples":[["Soy estudiante.","I am a student."],["Estoy bien, gracias.","I am well, thank you."],["¿Dónde está la estación?","Where is the station?"],["Madrid está en España.","Madrid is in Spain."],["La fiesta es aquí.","The party is here."]]},{"title":"Gender and definite articles","body":"Most nouns ending in -o are masculine (el libro, the book) and those ending in -a are feminine (la casa, the house), and the adjective agrees with the noun: casa grande / libro nuevo. For plurals: los libros, las casas. Famous exceptions: el día (the day), la mano (the hand).","examples":[["el coche nuevo","the new car"],["la mesa grande","the big table"],["los niños","the children"]]},{"title":"Pronouns and basic prepositions","body":"yo = I, tú = you, él/ella = he/she, nosotros = we, ellos = they. Prepositions: en = in/on, de = from/of, a = to, con = with, para = for, sin = without. Note: a + el = al (voy al mercado = I go to the market), de + el = del.","examples":[["Voy a la escuela.","I go to school."],["Estoy con mi familia.","I am with my family."],["Esto es para ti.","This is for you."]]},{"title":"The present tense of regular verbs","body":"-ar verbs: hablar → hablo, hablas, habla. -er verbs: comer → como, comes, come. -ir verbs: vivir → vivo, vives, vive. The ending itself tells you who the subject is, so the pronoun is often dropped: Hablo español = I speak Spanish.","examples":[["Trabajo todos los días.","I work every day."],["¿Dónde vives?","Where do you live?"],["Comemos a las dos.","We eat at two o'clock."]]}],"situations":[{"title":"Official, government, and banking","items":["I need to renew my passport.","Where is the post office?","I'd like to change money, please.","What is the exchange rate today?","I have an appointment at ten o'clock."]},{"title":"Transport in detail","items":["What time does the next train leave?","A round-trip ticket, please.","Does this line go to the city center?","Stop here, please.","How much does it cost to get to the airport?"]},{"title":"Neighbors and work","items":["Nice to meet you, neighbor.","If you need anything, call me.","I work from Monday to Friday.","The meeting starts at nine.","Can you send me the report today?"]}],"grammarQuiz":[{"prompt":"Choose the correct one: Madrid ___ en España.","options":["es","está","son"],"explain":"Location uses estar, even when it is fixed."},{"prompt":"Choose the correct one: Yo ___ egipcio.","options":["estoy","soy","está"],"explain":"Identity and origin use ser."},{"prompt":"Choose the correct one: ___ cansado hoy.","options":["Soy","Estoy","Es"],"explain":"A current state uses estar."},{"prompt":"Choose the correct one: La casa ___ grande.","options":["está","es","estoy"],"explain":"A defining characteristic uses ser."}],"dialect":"Spain vs. Latin America: in Spain, vosotros (you, plural) and its verb forms are used, while in Latin America ustedes is used for everyone. Words that differ: coche (Spain) vs. carro/auto (Latin America) for “car”, and ordenador vs. computadora for “computer”. Pronunciation: the letters c before e/i and z are pronounced like “th” in most of Spain and like “s” in Latin America. The content here is neutral and understood by both sides, with a note whenever an important difference comes up.","tagline":"From your first “Hola” to speaking in simple everyday situations.","audioNote":"Every Spanish word and phrase has an audio recording by real native speakers from the Lingua Libre project — tap the speaker button to hear the pronunciation, and tap “Slow” to hear it slowly and repeat it."},"so":{"lessons":{"so-1":{"title":"Greetings and Introductions","intro":"Somali is written in Latin letters, but some letters have sounds of Arabic origin. Start with greetings — you'll find words close to Arabic, like Salaam.","tip":"In Somali, the letter C is pronounced like the Arabic ʿayn (Caano, “milk”), the letter X like the Arabic ḥ (Xaaji), and Q is a deep q from the throat. A doubled vowel like “aa” lengthens the sound, while a single vowel stays short: compare Subax with Salaam."},"so-2":{"title":"Numbers from 1 to 8","intro":"You'll need Somali numbers at the market, for the time, and for prices. Listen to each number and repeat it along with the written pronunciation guide.","tip":"Notice the doubled consonant in Saddex and Siddeed: the repeated “dd” makes the sound stronger/longer. Also notice vowel length: Shan has a short vowel, while Siddeed has a long “ee”."},"so-3":{"title":"Family and Home","intro":"Family words are at the heart of any conversation. In Somali, the word Walaal is used for both brother and sister — the context tells you which is meant.","tip":"Possession in Somali comes as a suffix at the end of the word: Hooyo = mother, and Hooyaday = my mother (the suffix -day). And Guri = house, while Guriga = the house."},"so-4":{"title":"Food and Drink","intro":"Tea (Shaah) and coffee (Qaxwo) are an essential part of Somali hospitality. Learn these words and you'll be able to order and offer hospitality from your very first day.","tip":"The word Caano (milk) begins with an ʿayn sound because it is written with the letter C. In Qaxwo (coffee), the Q is a deep q and the x is a ḥ sound."},"so-5":{"title":"Everyday Survival Phrases","intro":"Phrases that will save you in any situation: ask where something is or what it costs, say you don't understand, and apologize politely — all in Somali.","tip":"To ask where something is in Somali, use xaggee (where?) or aaway (where is he/she/it?): Musqusha aaway? = Where is the bathroom? Other question words: Immisa = how much/how many?, Sidee = how?, Goorma = when? — memorize them and you'll be able to build lots of questions."},"so-6":{"title":"Hear It from Native Speakers 1: Nature and Life","intro":"This lesson is different: the recordings here are not computer-generated — they are the voices of real Somali speakers who recorded themselves for the Lingua Libre project on Wikimedia Commons (the speakers: Hussein Bashir, HuseinOmar, and Jelle-ali), under a CC0 licence — that is, public domain, so you can listen and learn from them freely. The words are about nature and everyday life, with their meanings translated under each word.","tip":"Compare the native speakers' pronunciation with the earlier lessons: you'll notice that the ʿayn sound (the letter C) and the ḥ sound (the letter X) come through more clearly, and that doubled letters like the “dd” in Cadceed really are pronounced stronger/longer."},"so-7":{"title":"Hear It from Native Speakers 2: Qualities and Everyday Phrases","intro":"More recordings by native speakers from the Lingua Libre project on Wikimedia Commons (CC0 licence — public domain). This lesson has qualities and phrases you'll hear in everyday speech, from the same speakers: HuseinOmar, Hussein Bashir, and Jelle-ali. Listen, repeat, and try to imitate the natural intonation.","tip":"Notice the difference between Dulqaad (patience) and Adkeysi (endurance and perseverance): the first is calm patience in hardship, the second is steadfastness and keeping going with the effort — Somali is precise with meanings like these."},"so-8":{"title":"Hear It from Native Speakers 3: School and Learning","intro":"More recordings by native speakers from the Lingua Libre project on Wikimedia Commons (CC0 licence — public domain). This lesson is about school and learning: words, commands, and phrases you'll hear in any classroom, in the voices of the speakers ash, Jelle-ali, and Mohamed diiroow. Listen, repeat, and try to imitate the natural pronunciation.","tip":"Notice that half the words in this lesson are commands and requests from the heart of the classroom: Dhageyso (listen), Fariiso (sit down), and Buugga aqri (read the book). And the letter C in Macallin (teacher) and casharka (the lesson) is pronounced like ʿayn, as you learned before."},"so-9":{"title":"Hear It from Native Speakers 4: Your Day Out of the House","intro":"More recordings by native speakers from the Lingua Libre project on Wikimedia Commons (CC0 licence — public domain). This lesson is about your day out of the house: nature, the market, and appointments, in the voices of Hussein Bashir, Jelle-ali, and Mohamed diiroow. Listen, repeat, and compare your pronunciation with that of native speakers.","tip":"The phrase Albaabka xir (close the door) is the opposite of Albaabka fur (open the door), which you had in the lesson “Hear It from Native Speakers 1”: xir means to close and fur means to open. And the word Beer here means a farm or field — as its neighbour Beeraley (farmer) shows — even though the same word can mean “liver” in another context; context decides the meaning."},"so-10":{"title":"Hear It from Native Speakers 5: Work and Ambition","intro":"A new batch of native-speaker recordings from the Lingua Libre project on Wikimedia Commons (CC0 licence — public domain), in the voices of Hussein Bashir, HuseinOmar, Jelle-ali, ash, and Mohamed diiroow. This lesson is about work and ambition: words you'll hear in any talk about the future and success. Listen to each word, repeat it, and try to imitate the natural pronunciation.","tip":"Notice the word family of Shaqo (work): Shaqada = the work (definite form), and Shaqadayda = my work — possession is a suffix at the end of the word, as we saw in Hooyaday (my mother). And the word Guusha (success) comes from Guul, with -sha at the end as the definite article."},"so-11":{"title":"Hear It from Native Speakers 6: Health and the City","intro":"More recordings by native speakers from the Lingua Libre project on Wikimedia Commons (CC0 licence — public domain), in the voices of Jelle-ali, HuseinOmar, Hussein Bashir, and Mohamed diiroow. This lesson brings together words for health and the body with the city, the village, and some new foods. Listen, repeat, and try to imitate the natural intonation.","tip":"Compare Magaalo (city) and Tuulo (village): both end in a short o, and the length is in the middle — “aa” in Magaalo and “uu” in Tuulo. The word Caafimaad (health) begins with an ʿayn sound because it is written with the letter C, and Maskax (mind) ends with a ḥ sound because its last letter is X."},"so-12":{"title":"Hear It from Native Speakers 7: Friendship and Wisdom","intro":"Real phrases in the voices of Somali speakers about friendship, learning, and life, from the Lingua Libre project.","tip":"The letter C is an ʿayn sound: cusub is pronounced with both vowels short."},"so-13":{"title":"Hear It from Native Speakers 8: Health and Habits","intro":"Health tips in the voices of Somali speakers from the Lingua Libre project.","tip":"The letter X is a ḥ sound and the letter C is an ʿayn sound: caafimaad (health) begins with ʿayn."}},"meanings":{"سلام / مرحبًا":"Peace / hello","صباح الخير":"Good morning","مساء الخير":"Good evening","ليلة سعيدة / تصبح على خير":"Good night / sleep well","كيف حالك؟":"How are you?","أنا بخير":"I'm fine","شكرًا لك":"Thank you","وداعًا / إلى اللقاء":"Goodbye / see you","اسمي أحمد":"My name is Ahmed","أهلًا وسهلًا بك":"Welcome","وداعًا":"Goodbye","مرحبًا":"Hello","أهلًا وسهلًا":"Welcome","ليلة سعيدة":"Good night","شكرًا":"Thanks","تصبح على خير":"Good night (sleep well)","من فضلك":"Please","واحد (١)":"One (1)","اثنان (٢)":"Two (2)","ثلاثة (٣)":"Three (3)","أربعة (٤)":"Four (4)","خمسة (٥)":"Five (5)","ستة (٦)":"Six (6)","سبعة (٧)":"Seven (7)","ثمانية (٨)":"Eight (8)","عندي ثلاثة إخوة":"I have three brothers","الساعة الخامسة":"It's five o'clock","اثنان":"Two","خمسة":"Five","ثلاثة":"Three","ثمانية":"Eight","سبعة":"Seven","واحد":"One","أربعة":"Four","ستة":"Six","الساعة الثامنة":"It's eight o'clock","خمسة إخوة":"Five brothers","الأم":"Mother","الأب":"Father","الأخ / الأخت":"Brother / sister","الابن / الولد":"Son / boy","الابنة / البنت":"Daughter / girl","البيت":"House / home","العائلة":"Family","الصديق":"Friend","أمي في البيت":"My mother is at home","عائلتي كبيرة":"My family is big","الابنة":"Daughter","الأخ":"Brother","الابن":"Son","الأخت":"Sister","عندي أخت":"I have a sister","بيتي كبير":"My house is big","الماء":"Water","الخبز":"Bread","الحليب":"Milk","الأرز":"Rice","الدجاج":"Chicken","التفاح":"Apple","القهوة":"Coffee","الشاي":"Tea","أريد خبزًا وحليبًا":"I want bread and milk","القهوة ساخنة":"The coffee is hot","أريد ماءً":"I want water","أريد دجاجًا وأرزًا":"I want chicken and rice","نعم":"Yes","لا":"No","لا أفهم":"I don't understand","أين الحمّام؟":"Where is the bathroom?","بكم هذا؟ / كم ثمنه؟":"How much is this? / What does it cost?","عذرًا / آسف":"Excuse me / sorry","إلى اللقاء لاحقًا":"See you later","أين محطة القطار؟":"Where is the train station?","شكرًا لك على مساعدتك":"Thank you for your help","عذرًا":"Excuse me","إلى اللقاء":"See you","بكم هذا؟":"How much is this?","أين المحطة؟":"Where is the station?","بكم القطار؟":"How much is the train?","شكرًا على مساعدتك":"Thanks for your help","الشمس ☀️":"The sun ☀️","القمر 🌙":"The moon 🌙","البحر":"The sea","الجبل":"The mountain","السماء":"The sky","الوقت":"Time","المستقبل":"The future","المعرفة / العِلم":"Knowledge / learning","افتح الباب":"Open the door","أنا سعيد جدًا":"I'm very happy","القمر":"The moon","الشمس":"The sun","المعرفة":"Knowledge","أغلق الباب":"Close the door","افتح النافذة":"Open the window","الصبر":"Patience","الصدق والإخلاص":"Honesty and sincerity","الرعاية والعناية":"Care and attention","السلامة والنجاة":"Safety and rescue","التحمّل والمثابرة":"Endurance and perseverance","الهدوء والسكينة":"Calm and serenity","التجارة":"Trade / commerce","الطعام":"Food","لا مشكلة / لا بأس":"No problem / it's fine","هل أنت مستعد؟":"Are you ready?","الهدوء":"Calmness","الرعاية":"Care","السلامة":"Safety","المثابرة":"Perseverance","الإخلاص":"Sincerity","السكينة":"Serenity","أنا سعيد":"I'm happy","لا مشكلة":"No problem","ما اسمك؟":"What's your name?","طالب":"Student","كتاب":"Book","اقرأ الكتاب":"Read the book","المدرسة (الأصل: dugsi، وdugsiga = المدرسة مُعرّفة)":"The school (base form: dugsi; dugsiga = \"the school\" in its definite form)","معلّم / أستاذ":"Teacher","استمع":"Listen","اجلس":"Sit down","هل فهمت الدرس؟":"Did you understand the lesson?","من فضلك كرّر السؤال":"Please repeat the question","انظر إلى الساعة":"Look at the clock","معلّم":"Teacher","المدرسة":"The school","مزرعة / حقل":"Farm / field","فلاح / مزارع":"Farmer","شجرة":"Tree","النهر (الأصل: wabi، وwabiga = النهر مُعرّفًا)":"The river (base form: wabi; wabiga = \"the river\" in its definite form)","المتجر مغلق":"The shop is closed","هل ستأتي غدًا؟":"Will you come tomorrow?","متى ستأتي؟":"When will you come?","ابقَ في البيت":"Stay at home","اليوم الأحد":"Today is Sunday","النهر":"The river","فلاح":"Farmer","العمل / الشغل":"Work / job","النجاح (الأصل: guul، وguusha = النجاح مُعرّفًا)":"Success (base form: guul; guusha = \"success\" in its definite form)","التقدّم والتطوّر":"Progress and development","الثقة":"Trust / confidence","الأمل":"Hope","الجهد والاجتهاد":"Effort and diligence","مهارة / حرفة":"Skill / trade","الوعد / الموعد":"Promise / appointment","أنا ذاهب إلى العمل":"I'm going to work","أنهيت عملي":"I finished my work","النجاح":"Success","التقدّم":"Progress","الوعد":"Promise","مهارة":"Skill","الجهد":"Effort","الشغل":"Work","الموعد":"Appointment","أنا ذاهب إلى البيت":"I'm going home","عندي موعد":"I have an appointment","الصحة":"Health","الحياة":"Life","القلب (الأصل: wadne، وwadnaha = القلب مُعرّفًا)":"The heart (base form: wadne; wadnaha = \"the heart\" in its definite form)","العقل / الدماغ":"Mind / brain","مدينة":"City","قرية":"Village","سمك":"Fish","لحم":"Meat","الجو بارد":"The weather is cold","أنتظر الحافلة":"I'm waiting for the bus","القلب":"The heart","العقل":"The mind","الجو حار":"The weather is hot","أنا في المدينة":"I'm in the city","الصداقة":"Friendship","الصديق الجيّد هو من يقف بجانبك وقت الحاجة":"A good friend is the one who stands by you in times of need","الأم كثيرة الحب تمنح أطفالها الثقة":"A mother full of love gives her children confidence","الحياة رحلة تعلّم":"Life is a learning journey","أريد أن أذهب في رحلة":"I want to go on a trip","اجتهد اليوم لترتاح غدًا":"Work hard today so you can rest tomorrow","النجاح لا يأتي في ليلة واحدة، يحتاج صبرًا وكفاحًا":"Success doesn't come in one night; it takes patience and struggle","لا تعتمد على القليل، بل تعلّم الكثير":"Don't rely on a little; learn a lot instead","تعلّم شيئًا جديدًا كل يوم":"Learn something new every day","الأفكار الجديدة مهمة للتعلّم":"New ideas are important for learning","التغذية الجيدة تحميك من أمراض كثيرة":"Good nutrition protects you from many diseases","استشر الطبيب إذا شعرت بتعب بلا سبب":"Consult a doctor if you feel tired for no reason","تأكد من إجراء فحص صحي كل سنة":"Make sure to get a health check every year","العقل السليم أهم من الجسم السليم":"A healthy mind is more important than a healthy body","بناء الجسم يساعد على تقوية العضلات":"Bodybuilding helps strengthen the muscles","كُل اللحم باعتدال دون إفراط":"Eat meat in moderation, without excess","تجنّب الأطعمة المصنّعة قليلة القيمة الغذائية":"Avoid processed foods with low nutritional value","ساعدني بسرعة":"Help me quickly","درس اليوم سهل":"Today's lesson is easy","أبحث عن لحم":"I'm looking for meat"},"dialogues":[{"title":"Maqaayadda — At the Restaurant","lines":[["Waiter","Hello. What would you like to eat?"],["You","I'd like rice and meat, please."],["Waiter","What will you drink?"],["You","Cold water, thank you."],["Waiter","All right, I'll bring it to you now."],["You","Thank you very much."]]},{"title":"Dhakhtarka — At the Doctor's","lines":[["Doctor","Hello. What's wrong?"],["You","My head has been hurting since yesterday until today."],["Doctor","Do you have a fever?"],["You","Yes, a little. I'm very tired."],["Doctor","Get some rest, and take this medicine twice a day."],["You","All right, doctor, thank you."]]},{"title":"Bangiga iyo xafiiska — The Bank and the Office","lines":[["Clerk","Hello. How can I help you?"],["You","I'd like to open a new account."],["Clerk","I need your passport."],["You","Here are the documents."],["Clerk","Please sign here."],["You","When will the card be ready?"]]},{"title":"Deriska iyo gaadiidka — Neighbours and Transport","lines":[["Neighbour","Hello, I'm your neighbour. How are you?"],["You","I'm fine, thank you. And you?"],["Neighbour","I'm fine. Do you go to work by bus?"],["You","Yes, I take the number five bus."],["Neighbour","The stop is at the end of the street."],["You","Thank you. Goodbye!"]]}],"grammar":[{"title":"Independent and Possessive Pronouns","body":"The independent pronouns are: aniga I, adiga you, isaga he, iyada she, annaga we, idinka you (plural), iyaga they; as the subject they take a form like anigu (I). The possessive ones attach to the noun: for masculine nouns, -kayga my/mine, -kaaga your/yours, -kiisa his, -keeda her/hers; for feminine nouns, forms with t: -tayda my/mine, -taada your/yours, -tiisa his, -teeda her/hers. Note that buug + -kayga becomes buuggayga, because the k turns into g after g. And the short subject pronouns before the verb are: waan (I), waad (you), wuu (he), way (she/they).","examples":["Anigu waxaan ahay macallin. — I am a teacher.","Buuggaygu waa cusub yahay. — My book is new.","Waan tagayaa. — I am going."]},{"title":"The Definite Article at the End of the Noun","body":"Somali attaches the definite article to the end of the noun, and it changes according to gender: buug (book) → buugga (the book), gabadh (girl) → gabadha (the girl), miis (table) → miiska (the table). The common endings are -ka/-ga for masculine and -ta/-da for feminine, and there are other endings like -ha/-sha, plus subject forms like -ku/-tu that you'll meet later. Note: gabadh is the northern/standard form we use here, and gabar is a common southern form of the same word.","examples":["albaabka — the door","daaqadda — the window","magaalada — the city"]},{"title":"Prepositions and Directions","body":"ku in/on, ka from, u to/for, la with, ilaa until. They merge with pronouns: ii to/for me, kuu to/for you, noo to/for us. For example: ii keen = bring (it) to me, and Waan kuu keenayaa = I will bring (it) to you (note the subject pronoun waan at the start of the full sentence).","examples":["Waxaan joogaa guriga. — I am at home.","Waxaan ka imid magaalada. — I came from the city.","La soco saaxiibkay. — Go with my friend."]},{"title":"The Present and the Near Future","body":"The present continuous is formed with -ayaa: waan akhrinayaa (I am reading now). The future is formed with doonaa: waan tagi doonaa (I will go). And the past with -ay: waan tagay (I went). Note that waan/waad/wuu change with the subject.","examples":["Waan shaqaynayaa. — I am working now.","Berri waan iman doonaa. — I will come tomorrow.","Shalay waan seexday. — I slept yesterday."]}],"situations":[{"title":"Official, Government, and Bank","items":["I'd like to renew my passport.","Where is the post office?","I'd like to exchange money, please.","What is today's exchange rate?","I have an appointment at ten."]},{"title":"Transport in Detail","items":["When does the next train leave?","A return ticket, please.","Does this road go to the city centre?","Stop here, please.","How much does it cost to go to the airport?"]},{"title":"Neighbours and Work (also useful in the Gulf)","items":["Welcome, neighbour.","If you need anything, call me.","I work from Monday to Friday.","The meeting starts at nine.","Can you send me today's report?"]}],"grammarQuiz":[{"prompt":"Choose the meaning of buuggayga:","options":["My book","Your book","The book"],"explain":"The suffix -kayga means my/mine."},{"prompt":"Choose the correct one for “I am going now”:","options":["Waan tagayaa","Waad tagayaa","Wuu tagayaa"],"explain":"waan is for the speaker, “I”."},{"prompt":"The definite article in gabadha indicates:","options":["Masculine","Feminine","Plural"],"explain":"-dha is a feminine definite ending here, and gabar is a southern form of the same word."},{"prompt":"Choose the meaning of ii keen:","options":["Bring (it) to me","Bring (it) to you","Go with me"],"explain":"ii means to/for me."}],"dialect":"The content here is in Standard Somali (the northern dialect / written standard), which is understood in Somalia, Djibouti, north-eastern Kenya, and eastern Ethiopia. There are southern dialects such as Maay that differ a lot in vocabulary and pronunciation, so if you have a specific region in mind, let us know. The pronunciation guide in Arabic letters here is approximate and vowel-marked, for help only, distinguishing short vowels from long ones (aa/ee/ii/oo/uu). And a plus for the Arabic-speaking learner: the letters c and x are very close to the Arabic ʿayn and ḥ, and the letter dh is a retroflex d, with the tip of the tongue curled back (not an Arabic ḍād). Rely on the real recordings in the lessons, and bear in mind that the Somali content has not yet been reviewed by a native speaker.","tagline":"From your first “Salaam” to everyday phrases you can use from day one.","audioNote":"Every Somali word and phrase has an audio recording inside the app — tap the speaker button to hear the pronunciation, and tap “Slow” to hear it at an easy pace. Sources of the recordings: lessons 1–5 were generated with the Somali MMS model (CC-BY-NC licence), and the “Hear It from Native Speakers” lessons are recordings by real speakers from the Lingua Libre project on Wikimedia Commons (CC0 licence — public domain). And every word also has a written pronunciation guide under it."}};
+      /* ================= interface language (Arabic default / English) ================= */
+      var UI_LANG = (function () {
+        try { return loadSettings().uiLang === "en" ? "en" : "ar"; } catch (e) { return "ar"; }
+      })();
+      var I18N = {
+        "كلامنا": "Kalamna",
+        "تعلّم الإسبانية والصومالية بالعربي": "Learn Spanish and Somali",
+        "🔗 مشاركة الرابط": "🔗 Share link",
+        "⬇️ تثبيت التطبيق": "⬇️ Install app",
+        "🔄 حدّث التطبيق": "🔄 Update app",
+        "جاري التحديث…": "Updating…",
+        "تعذر التحديث — النسخة الحالية شغالة": "Update failed — current version still works",
+        "تمام": "OK",
+        "✅ التطبيق اتثبت بنجاح! افتحه من أيقونته على الشاشة الرئيسية.": "✅ App installed! Open it from its icon on your home screen.",
+        "للتثبيت: دوس على قائمة كروم (التلات نقط ⋮) فوق، وبعدين اختار «Install app / تثبيت التطبيق».": "To install: tap the Chrome menu (three dots ⋮) at the top, then choose “Install app”.",
+        "للتثبيت على آيفون/آيباد: افتح الرابط في Safari، دوس زر المشاركة (المربع والسهم لفوق)، وبعدين اختار «Add to Home Screen / إضافة إلى الشاشة الرئيسية».": "To install on iPhone/iPad: open the link in Safari, tap the Share button (square with arrow), then choose “Add to Home Screen”.",
+        "أهلًا بيك في": "Welcome to",
+        "! هنا هتتعلم": "! Here you will learn",
+        "الإسبانية": "Spanish",
+        "الصومالية": "Somali",
+        "أو": "or",
+        "من الصفر خالص — دروس قصيرة بالعربي، وبطاقات واختبارات تثبّت اللي اتعلمته. كل كلمة ليها زر سماعة تسمع بيه نطقها وتردّده: الإسبانية والصومالية الاتنين بتسجيلات صوتية جاهزة جوه التطبيق، وكل كلمة صومالية ليها كمان دليل نطق مكتوب بالعربي.": "from absolute zero — short lessons, flashcards and quizzes to lock in what you learn. Every word has a speaker button so you can hear and repeat it: both Spanish and Somali come with real recordings inside the app, and every word also has a written pronunciation guide.",
+        "جرّب تسمع أول كلمة:": "Try hearing the first word:",
+        "راجع الدروس تاني": "Review the lessons again",
+        "⏰ التذكير والتقدم ودون اتصال": "⏰ Reminders, progress & offline",
+        "التذكير اليومي مش مفعّل.": "Daily reminder is off.",
+        "وقت التذكير اليومي": "Daily reminder time",
+        "تفعيل التذكير اليومي": "Turn on daily reminder",
+        "إيقاف التذكير": "Turn off reminder",
+        "الأصوات اللي تسمعها تتحفظ على الجهاز، وتقدر تنزّل أصوات كل موضوع دفعة واحدة من صفحة اللغة أو الدرس.": "Sounds you play are saved on your device, and you can download all audio for a topic at once from the language or lesson page.",
+        "التقدم يتحفظ محليًا على الجهاز تلقائيًا. الحفظ السحابي بحساب يحتاج خدمة حسابات/خادمًا وقرارك؛ لحد ما يتوفر، صدّر نسخة واستوردها على أي جهاز.": "Progress is saved automatically on this device. Cloud saving with an account needs a server, so for now export a copy and import it on any device.",
+        "⬇️ تصدير التقدم": "⬇️ Export progress",
+        "⬆️ استيراد التقدم": "⬆️ Import progress",
+        "إزاي تذاكر؟": "How to study",
+        "اسمع:": "Listen:",
+        "دوس زر السماعة جنب أي كلمة أو عبارة — ودوس «بطيء» عشان تسمع النطق على مهلك.": "tap the speaker button next to any word or phrase — and tap “Slow” to hear it at an easy pace.",
+        "ردّد:": "Repeat:",
+        "قول الكلمة بصوت عالٍ بعد ما تسمعها، وقارن نطقك بدليل النطق المكتوب بالعربي.": "say the word out loud after hearing it, and compare your pronunciation with the written guide.",
+        "ثبّت:": "Lock it in:",
+        "راجع البطاقات وعلّم اللي عرفته، وبعدين خد اختبار الدرس.": "review the flashcards, mark what you know, then take the lesson quiz.",
+        "→ المساران": "← Both languages",
+        "📝 اختبار المواضيع": "📝 Topic quiz",
+        "اختار المواضيع وابدأ": "Choose topics and start",
+        "🎧 تحدي الاستماع": "🎧 Listening challenge",
+        "ابدأ التحدي": "Start the challenge",
+        "🧩 تمارين تركيب الجملة": "🧩 Sentence-building exercises",
+        "ابدأ التمارين": "Start exercises",
+        "⬇️ تنزيل أصوات الموضوع": "⬇️ Download topic audio",
+        "تصفير تقدم المسار ده والبدء من الصفر": "Reset this track's progress and start over",
+        "متأكد؟ هيتمسح تقدم المسار ده.": "Are you sure? This track's progress will be erased.",
+        "أيوه، صفّر": "Yes, reset",
+        "إلغاء": "Cancel",
+        "حوارات وقواعد ومواقف": "Dialogues, grammar & situations",
+        "حوارات قصيرة كاملة (مطعم، دكتور، بنك، جيران) تسمعها سطرًا سطرًا أو كاملة، وشرح قواعد بسيط بالعربي، ومواقف رسمية وبنك ومواصلات وعمل، وملحوظات لهجات.": "Complete short dialogues (restaurant, doctor, bank, neighbors) you can hear line by line or in full, simple grammar explanations, official/bank/transport/work situations, and dialect notes.",
+        "افتح الحوارات والقواعد": "Open dialogues & grammar",
+        "المراجعة المتباعدة": "Spaced repetition",
+        "مفيش بطاقات مستحقة النهاردة. المراجعة المتباعدة ترجع لك اللي نسيته في الوقت الصح.": "No cards due today. Spaced repetition brings back what you forget at the right time.",
+        "ابدأ المراجعة": "Start review",
+        "تدريب كتابة جملة كاملة": "Full-sentence writing practice",
+        "ابدأ الكتابة": "Start writing",
+        "التحدي اليومي": "Daily challenge",
+        "خلصت تحدي النهاردة ✅ خمس عبارات في خمس دقايق — ارجع بكرة.": "Today's challenge is done ✅ Five phrases in five minutes — come back tomorrow.",
+        "خمس عبارات بس النهاردة، خمس دقايق وتبني عادة.": "Just five phrases today — five minutes to build a habit.",
+        "شوف تحدي النهاردة": "See today's challenge",
+        "ابدأ تحدي النهاردة": "Start today's challenge",
+        "شهادة إتمام الدورة وملخص الإنجاز": "Course completion certificate & summary",
+        "خلصت كل الدروس! شهادتك جاهزة للمشاركة أو الطباعة.": "You finished all the lessons! Your certificate is ready to share or print.",
+        "شوف ملخص الإنجاز": "See achievement summary",
+        "إخفاء اللي أعرفه": "Hide ones I know",
+        "برافو! عرفت كل بطاقات الدرس ده": "Well done! You know all the cards in this lesson",
+        "شيل علامة «إخفاء اللي أعرفه» لو عايز تراجعهم تاني.": "Uncheck “Hide ones I know” if you want to review them again.",
+        "دوس على البطاقة عشان تشوف المعنى": "Tap the card to see the meaning",
+        "✓ عارفها — دوس لو عايز تراجعها تاني": "✓ Known — tap to review it again",
+        "أعرفها ✓": "I know it ✓",
+        "السابق": "Previous",
+        "التالي": "Next",
+        "الأسئلة وخيارات الإجابة بتتخلط عشوائيًا كل محاولة، فكل مرة هتلاقي ترتيب مختلف.": "Questions and answer choices are shuffled on every attempt, so the order is different each time.",
+        "أكّد الإجابات": "Check answers",
+        "جاوب على كل الأسئلة الأول": "Answer all questions first",
+        "🔀 إعادة الاختبار بترتيب جديد": "🔀 Retake quiz in a new order",
+        "ممتاز! أتقنت الدرس ده.": "Excellent! You mastered this lesson.",
+        "كويس! راجع الكلمات اللي غلطت فيها وحاول تاني.": "Good! Review the words you missed and try again.",
+        "لا بأس — ارجع اسمع الكلمات وردّدها، وبعدين حاول تاني.": "No problem — go back, listen and repeat the words, then try again.",
+        "إعادة الاختبار": "Retake quiz",
+        "الدرس": "Lesson",
+        "البطاقات": "Flashcards",
+        "اختبار": "Quiz",
+        "اسمع، ردّد، وبعدين اختبر نفسك.": "Listen, repeat, then test yourself.",
+        "نصيحة نطق": "Pronunciation tip",
+        "الكلمات": "Words",
+        "عبارات كاملة": "Full phrases",
+        "أنهيت الدرس ده ✓": "Lesson completed ✓",
+        "خلّصت الدرس — علّمه كمنتهي": "I finished — mark lesson complete",
+        "أو خلّص الاختبار وهنعلّمه منتهي تلقائيًا بنتيجتك.": "Or finish the quiz and we will mark it complete automatically with your score.",
+        "اختيار الكل": "Select all",
+        "إلغاء الكل": "Clear all",
+        "لسه ما اخترتش أي موضوع": "You have not chosen any topic yet",
+        "ابدأ الاختبار": "Start quiz",
+        "اختار موضوع الأول": "Choose a topic first",
+        "الأسئلة من مواضيعك المختارة بس، ومخلوطة عشوائيًا — كل محاولة بترتيب مختلف.": "Questions come only from your chosen topics, shuffled — a different order every attempt.",
+        "تغيير المواضيع": "Change topics",
+        "ممتاز! أتقنت المواضيع دي.": "Excellent! You mastered these topics.",
+        "كويس! راجع اللي غلطت فيه وحاول تاني.": "Good! Review what you missed and try again.",
+        "🎧 تحدي الاستماع": "🎧 Listening challenge",
+        "ودنك بقت قوية! سمعت كل حاجة صح.": "Your ear is strong! You heard everything correctly.",
+        "ممتاز — ودنك بتتعود على اللغة بسرعة.": "Excellent — your ear is getting used to the language fast.",
+        "كويس! كل مرة هتسمع أسرع. جرّب جولة تانية.": "Good! You will hear faster each time. Try another round.",
+        "لا بأس — ارجع اسمع كلمات الدروس وردّدها، وبعدين تحدّى نفسك تاني.": "No problem — go back to the lesson words, repeat them, then challenge yourself again.",
+        "جولة جديدة": "New round",
+        "ارجع للدروس": "Back to lessons",
+        "قسم الدرس": "Lesson section",
+        "قسم البطاقات": "Flashcards section",
+        "قسم اختبار": "Quiz section",
+        "اسمع نطق: الكلمة المطلوبة": "Hear the word",
+        "اسمع نطق بطيء: الكلمة المطلوبة": "Hear the word slowly",
+        "الكلمة المطلوبة": "The word to hear",
+        "اسمع الكلمة واختار معناها:": "Listen to the word and choose its meaning:",
+        "شوف النتيجة": "See result",
+        "السؤال التالي": "Next question",
+        "جولة جديدة بترتيب مختلف": "New round, different order",
+        "دوس الكلمات بالترتيب…": "Tap the words in order…",
+        "تراجع": "Undo",
+        "تأكيد الترتيب": "Check order",
+        "✅ صح!": "✅ Correct!",
+        "إكمال حوار/جملة: اختار الكلمة الناقصة": "Complete the dialogue/sentence: choose the missing word",
+        "💬 حوارات وقواعد ومواقف": "💬 Dialogues, grammar & situations",
+        "🔁 المراجعة المتباعدة": "🔁 Spaced repetition",
+        "✍️ تدريب كتابة جملة كاملة": "✍️ Full-sentence writing practice",
+        "🌅 التحدي اليومي": "🌅 Daily challenge",
+        "🏆 شهادة إتمام الدورة وملخص الإنجاز": "🏆 Course completion certificate & summary",
+        "حوارات كاملة من ٦ سطور: اسمع الحوار كله أو كل سطر لوحده، وردّد بصوت عالٍ. قراءة الحوار الكامل مولّدة من المتصفح وليست تسجيل ناطق حقيقي؛ التسجيلات الحقيقية في الدروس. زر «بطيء» بسرعة 0.75×.": "Complete 6-line dialogues: hear the whole dialogue or each line alone, and repeat out loud. Full-dialogue reading is generated by your browser, not a real native recording; the real recordings are in the lessons. The “Slow” button plays at 0.75×.",
+        "▶️ اسمع الحوار كاملًا": "▶️ Hear the full dialogue",
+        "🐢 اسمعه بطيء 0.75×": "🐢 Hear it slow 0.75×",
+        "⏹️ إيقاف الصوت": "⏹️ Stop audio",
+        "📐 قواعد بسيطة بالعربي": "📐 Simple grammar",
+        "✏️ تمرين قواعد تطبيقي": "✏️ Grammar practice",
+        "العب تاني": "Play again",
+        "صح ✅": "Correct ✅",
+        "مش دي.": "Not that one.",
+        "السؤال اللي بعده ←": "Next question →",
+        "أنت": "You",
+        "حوار تاني": "Another dialogue",
+        "الرد الصح:": "Correct reply:",
+        "الدور اللي بعده ←": "Next turn →",
+        "🧭 مواقف ناقصة: رسمي وبنك ومواصلات وجيران وعمل": "🧭 More situations: official, bank, transport, neighbors & work",
+        "🗣️ اللهجات ودقة النطق التقريبي": "🗣️ Dialects & pronunciation guide accuracy",
+        "النطق المكتوب بالحروف العربية تقريبي للمساعدة على البداية فقط، ومش بديل عن سماع التسجيل الحقيقي؛ راجعناه مقابل قواعد نطق اللغة (زي صمت H في الإسبانية، وc/x القريبتين من ع وح وdh الدال الارتدادية في الصومالية)، ولسه المحتوى غير مراجع من ناطق أصلي ومراجعته هدف لاحق.": "The written pronunciation guide is approximate, just to help you start, and is no substitute for hearing the real recording. We checked it against each language's sound rules (silent H in Spanish; in Somali, c and x are deep throat sounds and dh is a retroflex d). The content has not yet been reviewed by a native speaker; that review is a later goal.",
+        "خلصت مراجعة النهاردة ✅": "Today's review is done ✅",
+        "مفيش بطاقات مستحقة النهاردة 🎉": "No cards due today 🎉",
+        "راجع تاني": "Review again",
+        "شوف المعنى": "Show meaning",
+        "لسه بنساها": "Still forgetting it",
+        "عارفها ✓": "I know it ✓",
+        "خلصت جولة الكتابة ✅": "Writing round complete ✅",
+        "اكتب الجملة هنا…": "Type the sentence here…",
+        "صحّح لي": "Check mine",
+        "شوف الإجابة": "Show answer",
+        "الجملة اللي بعدها ←": "Next sentence →",
+        "✅ راجعتها": "✅ Reviewed",
+        "علّم إني راجعتها": "Mark as reviewed",
+        "📤 شارك الإنجاز": "📤 Share achievement",
+        "🖨️ اطبع شهادة إتمام الدورة": "🖨️ Print course completion certificate",
+        "مبروك! خلصت الدورة كلها — شارك شهادة إتمام الدورة أو اطبعها. دي شهادة إتمام دورة، مش إثبات مستوى لغوي.": "Congratulations! You finished the whole course — share or print your course completion certificate. This is a course completion certificate, not proof of language level.",
+        "شهادة إتمام الدورة تفتح بإنهاء كل الدروس، وملخصك الحالي قابل للمشاركة والطباعة برضه. الشهادة ليست إثبات مستوى لغوي.": "The course completion certificate unlocks when you finish all lessons; your current summary can still be shared and printed. The certificate is not proof of language level.",
+        "بطيء 0.75×": "Slow 0.75×",
+        "وقفنا الصوت.": "Audio stopped.",
+        "صح ✅ أحسنت! (اتحفظت في تقدمك)": "Correct ✅ Well done! (saved in your progress)",
+        "علّم كل عبارة من الخمسة بعد ما تراجعها، وبعدين أكّد إتمام التحدي.": "Mark each of the five phrases after reviewing it, then confirm the challenge is complete.",
+        "برافو! خلصت تحدي النهاردة ✅": "Well done! Today's challenge is complete ✅",
+        "اتنسخ ملخص الإنجاز، الصقه وشاركه.": "Achievement summary copied — paste and share it.",
+        "المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة وجرّب تاني.": "The browser blocked the print window. Allow pop-ups and try again.",
+        "اتوقف التذكير اليومي.": "Daily reminder turned off.",
+        "اتلغى الاستيراد، تقدمك الحالي زي ما هو.": "Import cancelled; your current progress is unchanged.",
+        "اتستورد التقدم بنجاح ✅ (نسخة احتياطية من تقدمك السابق محفوظة على الجهاز)": "Progress imported successfully ✅ (a backup of your previous progress is saved on this device)",
+        "ملف التقدم غير صالح أو مش من التطبيق ده. اختار ملف JSON صدّرته من التطبيق، وتقدمك الحالي ما اتغيرش.": "That progress file is invalid or not from this app. Choose a JSON file exported from the app; your current progress is unchanged.",
+        "تعذّر التحديث دلوقتي — غالبًا مفيش نت. النسخة الحالية وأصواتك المحفوظة وتقدمك زي ما هما.": "Update failed right now — probably no internet. Your current version, saved audio and progress are unchanged.",
+        "✅ اتنسخ الرابط": "✅ Link copied",
+        "انسخ رابط التطبيق يدويًا:": "Copy the app link manually:",
+        "تعذّر تشغيل التسجيل الصوتي — جرّب تدوس على زر السماعة تاني.": "Could not play the recording — try tapping the speaker button again.",
+        "تعذّرت القراءة المولّدة من المتصفح. جرّب تاني أو اقرأ وردّد.": "Browser-generated reading failed. Try again, or read and repeat.",
+        "مفيش صوت صومالي مؤكد في متصفحك، فمش هنشغّل صوت بلغة تانية. التسجيلات الحقيقية موجودة في الدروس.": "No confirmed Somali voice in your browser, so we will not play a voice in another language. The real recordings are in the lessons.",
+        "مفيش صوت إسباني مؤكد في متصفحك، فمش هنشغّل صوت بلغة تانية.": "No confirmed Spanish voice in your browser, so we will not play a voice in another language.",
+        "⚠️ المتصفح رفض حفظ التقدم على الجهاز. صدّر نسخة من التقدم من الصفحة الرئيسية عشان ما يضيعش.": "⚠️ The browser refused to save progress on this device. Export a copy of your progress from the home page so it is not lost.",
+        "تعذّر تحميل التسجيل — غالبًا مفيش نت والموضوع ده مش محفوظ على الجهاز. نزّل أصوات الموضوع وانت متصل عشان يشتغل دون اتصال.": "Could not load the recording — probably no internet and this topic is not saved on the device. Download the topic audio while online so it works offline.",
+        "المتصفح ده ما بيدعمش قراءة النصوص صوتيًا. اقرأ الحوار سطرًا سطرًا وردّده.": "This browser does not support text-to-speech. Read the dialogue line by line and repeat it.",
+        "مفيش صوت صومالي مؤكد في متصفحك، فمش هنقرأ الحوار بصوت غلط. التسجيلات الحقيقية موجودة في الدروس، وهنا اقرأ وردّد وجرّب الميكروفون.": "No confirmed Somali voice in your browser, so we will not read the dialogue in a wrong voice. The real recordings are in the lessons; here, read, repeat and try the microphone.",
+        "مفيش صوت إسباني مؤكد في متصفحك، فمش هنقرأ الحوار بصوت بلغة تانية.": "No confirmed Spanish voice in your browser, so we will not read the dialogue in another language's voice.",
+        "🔊 قراءة مولّدة من المتصفح للحوار كاملًا (مش تسجيل ناطق حقيقي). دوس «إيقاف الصوت» في أي وقت.": "🔊 Browser-generated reading of the full dialogue (not a real native recording). Tap “Stop audio” any time.",
+        "خلص الحوار ✅": "Dialogue finished ✅",
+        "تمرين النطق بالميكروفون مش مدعوم في المتصفح ده. جرّب Chrome على أندرويد، أو اسمع التسجيل وردّده وقارن بدليل النطق.": "Microphone pronunciation practice is not supported in this browser. Try Chrome on Android, or listen, repeat, and compare with the pronunciation guide.",
+        "المتصفح فهمك بوضوح ✅": "The browser understood you clearly ✅",
+        "قربت، المتصفح فهم جزء كبير.": "Close — the browser understood most of it.",
+        "المتصفح ما فهمش كويس. اسمع «بطيء» وردّد على مهلك.": "The browser did not understand well. Listen to “Slow” and repeat at an easy pace.",
+        "الميكروفون مرفوض. اسمح للمتصفح باستخدام الميكروفون من إعدادات الموقع وجرّب تاني.": "Microphone denied. Allow the browser to use the microphone in site settings and try again.",
+        "المتصفح لا يدعم التعرف الصوتي للغة دي حاليًا، خصوصًا الصومالية في بعض الأجهزة. اسمع التسجيل وردّده يدويًا.": "This browser does not currently support speech recognition for this language, especially Somali on some devices. Listen to the recording and repeat manually.",
+        "مفيش ميكروفون متاح أو المتصفح مش قادر يوصله.": "No microphone is available, or the browser cannot reach it.",
+        "التعرف الصوتي محتاج نت في المتصفح ده. اتصل بالنت وجرّب تاني، أو ردّد يدويًا.": "Speech recognition needs internet in this browser. Connect and try again, or repeat manually.",
+        "ما سمعتش حاجة واضحة. قرّب من الميكروفون وجرّب تاني.": "I did not hear anything clear. Move closer to the microphone and try again.",
+        "تعذر تشغيل الميكروفون دلوقتي. جرّب تاني.": "Could not start the microphone right now. Try again.",
+        "وقت المذاكرة 📚": "Study time 📚",
+        "خمس دقائق إسباني أو صومالي النهارده هتفرق. افتح التطبيق وكمّل درس.": "Five minutes of Spanish or Somali today will make a difference. Open the app and continue a lesson."
+      };
+      var I18N_PATTERNS = [
+        [/^ابدأ من الصفر — (.+)$/, "Start from zero — $1"],
+        [/^كمّل: (.+)$/, "Continue: $1"],
+        [/^(\d+) من (\d+) دروس منتهية · (\d+) من (\d+) بطاقة عارفها$/, "$1 of $2 lessons finished · $3 of $4 cards known"],
+        [/^(\d+) من (\d+) دروس$/, "$1 of $2 lessons"],
+        [/^أنهيت (\d+) من (\d+) دروس\. ملخص إنجازك جاهز، والشهادة تكمل بإنهاء كل الدروس\.$/, "You finished $1 of $2 lessons. Your achievement summary is ready, and the certificate completes when you finish all lessons."],
+        [/^عندك (\d+) بطاقة مستحقة للمراجعة النهاردة — اللي تنساه يرجع أسرع، واللي تعرفه يتباعد\.$/, "You have $1 cards due for review today — what you forget returns sooner, what you know spreads out."],
+        [/^اكتب الجملة كلها بـ(.+) من معناها بالعربي، وهنصحح لك فورًا\.$/, "Write the whole sentence in $1 from its meaning, and we will check it instantly."],
+        [/^اختار موضوع واحد أو أكتر من مواضيع (.+) واختبر نفسك فيهم بس — الأسئلة مخلوطة عشوائيًا كل مرة\.$/, "Choose one or more $1 topics and test yourself only on those — questions are shuffled every time."],
+        [/^عشر كلمات وعبارات من كل دروس (.+) — اسمعها من غير ما تشوفها واختار معناها\. دي أسرع طريقة تدرّب ودنك على النطق الحقيقي\.$/, "Ten words and phrases from all $1 lessons — hear them without seeing them and choose the meaning. This is the fastest way to train your ear on real pronunciation."],
+        [/^ترتيب كلمات وإكمال حوار\/جملة من عبارات (.+)، عشان تدرّب بناء الجملة مش الحفظ بس\.$/, "Word ordering and dialogue/sentence completion from $1 phrases, so you practice building sentences, not just memorizing."],
+        [/^(\d+) كلمات وعبارات · (\d+) أسئلة · أفضل نتيجة: (\d+) من (\d+)$/, "$1 words & phrases · $2 questions · best score: $3 of $4"],
+        [/^(\d+) كلمات وعبارات · (\d+) أسئلة$/, "$1 words & phrases · $2 questions"],
+        [/^الحجم (.+)$/, "Size $1"],
+        [/^(.+) بايت$/, "$1 bytes"],
+        [/^(.+) كيلوبايت$/, "$1 KB"],
+        [/^(.+) ميجابايت$/, "$1 MB"],
+        [/^أفضل نتيجة محفوظة: (\d+) من (\d+) · محاولات: (\d+)$/, "Best saved score: $1 of $2 · attempts: $3"],
+        [/^النطق: (.+)$/, "Pronunciation: $1"],
+        [/^النطق التقريبي: (.+)$/, "Approximate pronunciation: $1"],
+        [/^بطاقة (\d+) من (\d+)$/, "Card $1 of $2"],
+        [/^سؤال (\d+) من (\d+) — ما معنى:$/, "Question $1 of $2 — what does this mean:"],
+        [/^سؤال (\d+) من (\d+)$/, "Question $1 of $2"],
+        [/^نتيجتك: (\d+) من (\d+)$/, "Your score: $1 of $2"],
+        [/^أنهيت الدرس ده — أفضل نتيجة: (\d+) من (\d+)$/, "You finished this lesson — best score: $1 of $2"],
+        [/^→ كل دروس (.+)$/, "← All $1 lessons"],
+        [/^📝 اختبار المواضيع — (.+)$/, "📝 Topic quiz — $1"],
+        [/^🧩 تمارين تركيب الجملة — (.+)$/, "🧩 Sentence-building exercises — $1"],
+        [/^🎭 لعب أدوار تفاعلي — (.+)$/, "🎭 Interactive role-play — $1"],
+        [/^اخترت (\d+) (?:موضوع|مواضيع) · (\d+) سؤال$/, "You chose $1 topics · $2 questions"],
+        [/^(\d+) أسئلة$/, "$1 questions"],
+        [/^النقاط: (\d+)$/, "Score: $1"],
+        [/^تمرين (\d+) من (\d+) · النقاط (\d+)$/, "Exercise $1 of $2 · score $3"],
+        [/^رتّب الكلمات عشان تعمل جملة معناها: (.+)$/, "Arrange the words to make a sentence meaning: $1"],
+        [/^❌ الترتيب الصح: (.+)$/, "❌ Correct order: $1"],
+        [/^المعنى: (.+)$/, "Meaning: $1"],
+        [/^الجملة الكاملة: (.+)$/, "Full sentence: $1"],
+        [/^خلصت تمرين القواعد ✅ نتيجتك (\d+) من (\d+)$/, "Grammar practice complete ✅ Your score: $1 of $2"],
+        [/^خلصت لعب الأدوار ✅ نتيجتك (\d+) من (\d+)$/, "Role-play complete ✅ Your score: $1 of $2"],
+        [/^دورك (\d+) من (\d+) · الطرف التاني قال: (.+)$/, "Your turn $1 of $2 · The other person said: $3"],
+        [/^ردّك بالعربي: (.+) — اختار الرد الصح:$/, "Your reply means: $1 — choose the correct reply:"],
+        [/^راجعت (\d+) بطاقة\. اللي عرفته هيتباعد \(١، ٣، ٧، ١٤، ٣٠ يوم\)، واللي لسه هييرجع بكرة\.$/, "You reviewed $1 cards. What you knew will spread out (1, 3, 7, 14, 30 days), and what you still miss returns tomorrow."],
+        [/^محفوظ في تقدمك: (\d+) إجابة صح من (\d+) محاولة كتابة\.$/, "Saved in your progress: $1 correct answers from $2 writing attempts."],
+        [/^جملة (\d+) من (\d+) — اكتبها بـ(.+):$/, "Sentence $1 of $2 — write it in $3:"],
+        [/^خمس عبارات النهاردة \((.+)\) — راجع كل عبارة وعلّمها بنفسك\. خلصت (\d+) من ٥\.( تحدي النهاردة مكتمل ✅)?$/, "Today's five phrases ($1) — review each phrase and mark it yourself. Done $2 of 5.$3"],
+        [/^خلصت تحدي النهاردة ✓ \((\d+)\/٥\)$/, "Finish today's challenge ✓ ($1/5)"],
+        [/^شهادة إتمام دورة (.+)$/, "Course completion certificate — $1"],
+        [/^ملخص إنجاز (.+)$/, "Achievement summary — $1"],
+        [/^أنهيت (\d+) من (\d+) دروس · عارف (\d+) من (\d+) بطاقة$/, "Finished $1 of $2 lessons · know $3 of $4 cards"],
+        [/^أيام تحدي يومي متتالية: (\d+)$/, "Daily challenge streak: $1 days"],
+        [/^التاريخ: (.+)$/, "Date: $1"],
+        [/^🏆 شهادة إتمام دورة «كلامنا» لتعلم (.+): أنهيت (\d+) من (\d+) دروس، وعارف (\d+) من (\d+) بطاقة\. جرّب «كلامنا» لتعلّم الإسبانية والصومالية بالعربي: (.+)$/, "🏆 Kalamna course completion certificate for learning $1: I finished $2 of $3 lessons and know $4 of $5 cards. Try Kalamna to learn Spanish and Somali: $6"],
+        [/^التذكير مفعّل حوالين الساعة (.+) \(الخلفية لا تضمن الوقت الدقيق\)\.(.*)$/, "Reminder is on around $1 (background delivery does not guarantee the exact time).$2"],
+        [/^ الإشعار والتطبيق مقفول تمامًا يحتاج خادم Push؛ على GitHub Pages التذكير يعمل عند فتح التطبيق وبينما هو مفتوح، وقد يعمل دوريًا في الخلفية فقط إن دعم المتصفح Periodic Background Sync\.$/, " Notifications while the app is fully closed need a push server; here the reminder works when you open the app and while it is open, and may run periodically in the background only if your browser supports Periodic Background Sync."],
+        [/^✅ الأصوات محفوظة على الجهاز \((.+)\)$/, "✅ Audio saved on device ($1)"],
+        [/^محفوظ (\d+) من (\d+) صوت · الحجم الكلي (.+)$/, "Saved $1 of $2 sounds · total size $3"],
+        [/^الأصوات المحفوظة على الجهاز: (\d+) تسجيلًا\. تحديث التطبيق لا يمسح كاش الأصوات\.$/, "Audio saved on device: $1 recordings. Updating the app does not erase the audio cache."],
+        [/^جاري الحفظ (\d+) من (\d+)…$/, "Saving $1 of $2…"],
+        [/^جاري الحفظ…$/, "Saving…"],
+        [/^اتحفظت كل أصوات موضوع «(.+)» \((\d+) من (\d+)\) على الجهاز وتشتغل من غير نت ✅$/, "All audio for “$1” saved on device ($2 of $3) and works offline ✅"],
+        [/^🔁 إعادة محاولة تنزيل الناقص \((\d+)\)$/, "🔁 Retry downloading missing ($1)"],
+        [/^اتحفظ (\d+) من (\d+) صوت بس، وفشل (\d+)\. الموضوع مش مكتمل دون اتصال — دوس إعادة المحاولة وانت متصل بالنت\.$/, "Only $1 of $2 sounds saved, $3 failed. This topic is not complete offline — tap retry while online."],
+        [/^🎙️ بسمعك… قول: (.+)$/, "🎙️ Listening… say: $1"],
+        [/^ سمعتك بتقول: «(.+)» · تطابق تعرّف تقريبي (\d+)٪ \(ده قياس فهم المتصفح لكلامك، مش تقييم دقيق لنطقك\)\.$/, " I heard you say: “$1” · approximate recognition match $2% (this measures how the browser understood you, not a precise pronunciation grade)."],
+        [/^تعذّرت القراءة المولّدة عند السطر (\d+)\. دوس إيقاف الصوت وجرّب تاني\.$/, "Generated reading failed at line $1. Tap Stop audio and try again."],
+        [/^الإجابة: (.+)$/, "Answer: $1"],
+        [/^قريب! راجع الإجابة: (.+)$/, "Close! Review the answer: $1"],
+        [/^التذكير مفعّل جوه التطبيق الساعة (.+)، بس إذن الإشعارات مرفوض فمش هيوصلك إشعار\. اسمح بالإشعارات من إعدادات الموقع لو عايزها\.$/, "Reminder is on inside the app at $1, but notification permission is denied so no notification will arrive. Allow notifications in site settings if you want them."],
+        [/^اتفعّل التذكير اليومي الساعة (.+)\. ملحوظة: الإشعار والتطبيق مقفول تمامًا يحتاج خادم Push؛ هنا يعمل عند الفتح وبينما التطبيق مفتوح، ودوريًا في الخلفية فقط إن دعم المتصفح ذلك\.$/, "Daily reminder turned on at $1. Note: notifications while the app is fully closed need a push server; here it works on open and while the app is open, and periodically in the background only if your browser supports it."],
+        [/^الملف فيه (\d+) درس منتهي و(\d+) بطاقة معروفة\.$/, "The file contains $1 finished lessons and $2 known cards."],
+        [/^اسمع نطق: (.+)$/, "Hear pronunciation: $1"],
+        [/^اسمع نطق بطيء: (.+)$/, "Hear slow pronunciation: $1"],
+        [/^تمرين نطق بالميكروفون: (.+)$/, "Microphone pronunciation practice: $1"],
+        [/^مسار (.+)$/, "$1 track"],
+        [/^اختبار مواضيع (.+)$/, "$1 topic quiz"],
+        [/^افتح اختبار مواضيع (.+)$/, "Open $1 topic quiz"],
+        [/^تحدي الاستماع بـ(.+)$/, "$1 listening challenge"],
+        [/^ابدأ تحدي الاستماع بـ(.+)$/, "Start $1 listening challenge"],
+        [/^افتح درس (.+) \(منتهي\)$/, "Open lesson $1 (finished)"],
+        [/^افتح درس (.+)$/, "Open lesson $1"],
+        [/^تصفير تقدم مسار (.+)$/, "Reset $1 track progress"],
+        [/^ارجع لمسار (.+)$/, "Back to $1 track"],
+        [/^مواضيع (.+)$/, "$1 topics"],
+        [/^موضوع (.+)$/, "Topic $1"],
+        [/^اختيار: (.+)$/, "Choice: $1"],
+
+        [/^أنهيت الدرس ده — أفضل نتيجة: (\d+) من (\d+) ✓$/, "You finished this lesson — best score: $1 of $2 ✓"],
+        [/^أنهيت الدرس ده ✓$/, "You finished this lesson ✓"],
+        [/^سؤال (\d+) — ما معنى:$/, "Question $1 — what does this mean:"],
+        [/^سؤال (\d+)$/, "Question $1"],
+        [/^سؤال (\d+) من (\d+) · (.+) — ما معنى:$/, "Question $1 of $2 · $3 — what does this mean:"],
+        [/^اختار موضوع واحد أو أكتر من مواضيع (.+)، والاختبار هييجي من المواضيع اللي اخترتها بس، والأسئلة وخيارات الإجابة هتتخلط عشوائيًا كل مرة\.$/, "Choose one or more $1 topics; the quiz will come only from your chosen topics, and questions and choices are shuffled every time."],
+        [/^عشر كلمات وعبارات من كل دروس (.+)، بس المرة دي مش هتشوف الكلمة — اسمعها بس واختار معناها\. دوس «بطيء» لو عايز تسمعها على مهلك\.$/, "Ten words and phrases from all $1 lessons, but this time you will not see the word — just hear it and choose its meaning. Tap “Slow” to hear it at an easy pace."],
+        [/^الكلمة كانت (.+) — النطق: (.+)$/, "The word was $1 — pronunciation: $2"],
+        [/^تمرين (\d+) من (\d+) · (.+) · النقاط (\d+)$/, "Exercise $1 of $2 · $3 · score $4"],
+        [/^💬 حوارات وقواعد ومواقف — (.+)$/, "💬 Dialogues, grammar & situations — $1"],
+        [/^🔁 المراجعة المتباعدة — (.+)$/, "🔁 Spaced repetition — $1"],
+        [/^✍️ تدريب كتابة جملة كاملة — (.+)$/, "✍️ Full-sentence writing practice — $1"],
+        [/^🌅 التحدي اليومي — (.+)$/, "🌅 Daily challenge — $1"],
+        [/^🏆 شهادة إتمام الدورة وملخص الإنجاز — (.+)$/, "🏆 Course completion certificate & summary — $1"],
+        [/^خلصت تمرين القواعد ✅ نتيجتك (\d+) من (\d+)\.$/, "Grammar practice complete ✅ Your score: $1 of $2."],
+        [/^خلصت لعب الأدوار ✅ نتيجتك (\d+) من (\d+)\.$/, "Role-play complete ✅ Your score: $1 of $2."],
+        [/^صح ✅ (.+)$/, "Correct ✅ $1"],
+        [/^مش دي\. (.+)$/, "Not that one. $1"],
+        [/^بطاقة (\d+) من (\d+) · (.+)$/, "Card $1 of $2 · $3"],
+        [/^(\d+) من ٥ · (.+)$/, "$1 of 5 · $2"],
+        [/^الملف فيه (\d+) درس منتهي و(\d+) بطاقة معروفة\.\n\nموافق = استبدال تقدمك الحالي بالملف\.\nإلغاء = اختيار الدمج أو الإلغاء الكامل\.$/, "The file contains $1 finished lessons and $2 known cards.\n\nOK = replace your current progress with the file.\nCancel = choose merge or cancel completely."],
+        [/^تدمج الملف مع تقدمك الحالي وتاخد الأفضل من كل واحد؟\nموافق = دمج، إلغاء = ما تعملش حاجة\.$/, "Merge the file with your current progress and keep the best of each?\nOK = merge, Cancel = do nothing."],
+        [/^قسم (.+)$/, "$1 section"],
+        [/^التذكير اليومي مش مفعّل\. الإشعار والتطبيق مقفول تمامًا يحتاج خادم Push؛ على GitHub Pages التذكير يعمل عند فتح التطبيق وبينما هو مفتوح، وقد يعمل دوريًا في الخلفية فقط إن دعم المتصفح Periodic Background Sync\.$/, "Daily reminder is off. Notifications while the app is fully closed need a push server; here the reminder works when you open the app and while it is open, and may run periodically in the background only if your browser supports Periodic Background Sync."],
+        [/^التذكير مفعّل حوالين الساعة (.+) \(الخلفية لا تضمن الوقت الدقيق\)\. الإشعار والتطبيق مقفول تمامًا يحتاج خادم Push؛ على GitHub Pages التذكير يعمل عند فتح التطبيق وبينما هو مفتوح، وقد يعمل دوريًا في الخلفية فقط إن دعم المتصفح Periodic Background Sync\.$/, "Reminder is on around $1 (background delivery does not guarantee the exact time). Notifications while the app is fully closed need a push server; here the reminder works when you open the app and while it is open, and may run periodically in the background only if your browser supports Periodic Background Sync."],
+        [/^دورك (\d+) من (\d+) · الطرف التاني قال:$/, "Your turn $1 of $2 · The other person said:"]
+      ];
+      var I18N_ATTRS = {
+        "اسم التطبيق: كلامنا": "App name: Kalamna",
+        "مشاركة رابط التطبيق": "Share app link",
+        "تثبيت التطبيق": "Install app",
+        "حدث التطبيق": "Update app",
+        "إغلاق رسالة التثبيت": "Close install message",
+        "إغلاق إرشاد التثبيت": "Close install help",
+        "إغلاق التنبيه": "Close notification",
+        "التذكير والحفظ دون اتصال والتقدم": "Reminders, offline saving and progress",
+        "ارجع للمسارين": "Back to both languages",
+        "تمارين تركيب الجملة": "Sentence-building exercises",
+        "ابدأ تمارين تركيب الجملة": "Start sentence-building exercises",
+        "تأكيد تصفير التقدم": "Confirm progress reset",
+        "إلغاء التصفير": "Cancel reset",
+        "تمرين نطق بالميكروفون": "Microphone pronunciation practice",
+        "ارجع لوش البطاقة": "Flip card back",
+        "اقلب البطاقة عشان تشوف المعنى": "Flip card to see the meaning",
+        "شيل علامة أعرفها من البطاقة": "Unmark card as known",
+        "علّم البطاقة إني أعرفها": "Mark card as known",
+        "البطاقة السابقة": "Previous card",
+        "البطاقة التالية": "Next card",
+        "تأكيد إجابات الاختبار": "Check quiz answers",
+        "إعادة الاختبار بترتيب عشوائي جديد": "Retake quiz in a new random order",
+        "إعادة الاختبار": "Retake quiz",
+        "أقسام الدرس": "Lesson sections",
+        "الدرس منتهي": "Lesson finished",
+        "علّم الدرس كمنتهي": "Mark lesson as finished",
+        "اختيار كل المواضيع": "Select all topics",
+        "إلغاء اختيار كل المواضيع": "Clear all topics",
+        "ابدأ اختبار المواضيع المختارة": "Start chosen topics quiz",
+        "تأكيد إجابات اختبار المواضيع": "Check topic quiz answers",
+        "تغيير المواضيع المختارة": "Change chosen topics",
+        "جولة جديدة من تحدي الاستماع": "New listening challenge round",
+        "ارجع للدروس": "Back to lessons"
+      };
+      function translateUIText(s) {
+        if (UI_LANG !== "en" || !s) return s;
+        var trimmed = s.trim();
+        if (!trimmed) return s;
+        var lead = s.slice(0, s.length - s.trimStart().length);
+        var trail = s.slice(s.trimEnd().length);
+        if (Object.prototype.hasOwnProperty.call(I18N, trimmed)) return lead + I18N[trimmed] + trail;
+        var out = trimmed;
+        for (var i = 0; i < I18N_PATTERNS.length; i++) {
+          if (I18N_PATTERNS[i][0].test(out)) out = out.replace(I18N_PATTERNS[i][0], I18N_PATTERNS[i][1]);
+        }
+        return lead + out + trail;
+      }
+      function translateAttrText(s) {
+        if (UI_LANG !== "en" || !s) return s;
+        if (Object.prototype.hasOwnProperty.call(I18N_ATTRS, s)) return I18N_ATTRS[s];
+        return translateUIText(s);
+      }
+      var i18nApplying = false;
+      function applyI18n(root) {
+        if (UI_LANG !== "en" || i18nApplying) return;
+        i18nApplying = true;
+        try {
+          var walker = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, {
+            acceptNode: function (n) {
+              var p = n.parentNode;
+              if (!p || p.nodeName === "SCRIPT" || p.nodeName === "STYLE") return NodeFilter.FILTER_REJECT;
+              return /[\u0600-\u06FF]/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+            }
+          });
+          var nodes = [];
+          while (walker.nextNode()) nodes.push(walker.currentNode);
+          nodes.forEach(function (n) { n.nodeValue = translateUIText(n.nodeValue); });
+          var els = (root || document.body).querySelectorAll ? (root || document.body).querySelectorAll("[aria-label],[placeholder],[title]") : [];
+          els.forEach(function (el) {
+            ["aria-label", "placeholder", "title"].forEach(function (a) {
+              if (el.hasAttribute(a)) el.setAttribute(a, translateAttrText(el.getAttribute(a)));
+            });
+          });
+        } finally { i18nApplying = false; }
+      }
+      /* ---- Latin pronunciation guide for English interface ---- */
+      function syllabifyRespell(word) {
+        var units = word.match(/yeh|yoh|yah|weh|wah|wee|yoo|ah|eh|ee|oh|oo|ay|ai|oy|ow|aa|ch|ny|sh|kh|rr|./g) || [word];
+        var vowel = /^(yeh|yoh|yah|weh|wah|wee|yoo|ah|eh|ee|oh|oo|ay|ai|oy|ow|aa|a|e|i|o|u)$/;
+        var syll = [], cur = "";
+        for (var i = 0; i < units.length; i++) {
+          cur += units[i];
+          if (vowel.test(units[i])) {
+            // coda: take following consonants only if another consonant or word end follows
+            var j = i + 1, cons = [];
+            while (j < units.length && !vowel.test(units[j])) { cons.push(units[j]); j++; }
+            if (j >= units.length) { cur += cons.join(""); i = j - 1; }
+            else if (cons.length > 1) { cur += cons[0]; i = i + 1; }
+            syll.push(cur); cur = "";
+          }
+        }
+        if (cur) { if (syll.length) syll[syll.length - 1] += cur; else syll.push(cur); }
+        return syll.join("-");
+      }
+      function respellSpanish(text) {
+        return text.replace(/[¿?¡!.,;:"]/g, "").split(/\s+/).filter(Boolean).map(function (w0) {
+          var w = w0.toLowerCase()
+            .replace(/á/g, "a").replace(/é/g, "e").replace(/í/g, "i").replace(/ó/g, "o").replace(/ú/g, "u").replace(/ü/g, "u");
+          w = w.replace(/ch/g, "\u0001").replace(/ll/g, "\u0002").replace(/ñ/g, "\u0003")
+               .replace(/qu/g, "k").replace(/gü/g, "gw")
+               .replace(/gu([ei])/g, "g$1")
+               .replace(/c([ei])/g, "s$1").replace(/c/g, "k")
+               .replace(/z/g, "s").replace(/j/g, "h")
+               .replace(/g([ei])/g, "h$1")
+               .replace(/h/g, "").replace(/v/g, "b").replace(/x/g, "ks");
+          // diphthongs first, then single vowels (English-friendly values)
+          w = w.replace(/ie/g, "\u0010").replace(/io/g, "\u0011").replace(/ia/g, "\u0012")
+               .replace(/ue/g, "\u0013").replace(/ua/g, "\u0014").replace(/ui/g, "\u0015")
+               .replace(/iu/g, "\u0016").replace(/ei/g, "\u0017").replace(/ai/g, "\u0018")
+               .replace(/oi/g, "\u0019").replace(/au/g, "\u001a").replace(/eu/g, "\u001b")
+               .replace(/a/g, "ah").replace(/e/g, "eh").replace(/i/g, "ee")
+               .replace(/o/g, "oh").replace(/u/g, "oo");
+          w = w.replace(/\u0010/g, "yeh").replace(/\u0011/g, "yoh").replace(/\u0012/g, "yah")
+               .replace(/\u0013/g, "weh").replace(/\u0014/g, "wah").replace(/\u0015/g, "wee")
+               .replace(/\u0016/g, "yoo").replace(/\u0017/g, "ay").replace(/\u0018/g, "ai")
+               .replace(/\u0019/g, "oy").replace(/\u001a/g, "ow").replace(/\u001b/g, "eh-oo")
+               .replace(/\u0001/g, "ch").replace(/\u0002/g, "y").replace(/\u0003/g, "ny");
+          if (w === "y") w = "ee";
+          return syllabifyRespell(w);
+        }).join(" ");
+      }
+      function respellSomali(text) {
+        return text.replace(/[¿?¡!.,;:"]/g, "").split(/\s+/).filter(Boolean).map(function (w0) {
+          var w = w0.toLowerCase();
+          w = w.replace(/dh/g, "\u0001").replace(/sh/g, "\u0002").replace(/kh/g, "\u0003")
+               .replace(/c/g, "'").replace(/x/g, "h").replace(/q/g, "k");
+          // double vowels are held longer; ii/uu shift value for English readers
+          w = w.replace(/aa/g, "\u0010").replace(/ee/g, "\u0011").replace(/ii/g, "\u0012")
+               .replace(/oo/g, "\u0013").replace(/uu/g, "\u0014")
+               .replace(/a/g, "a").replace(/e/g, "eh").replace(/i/g, "i")
+               .replace(/o/g, "oh").replace(/u/g, "u");
+          w = w.replace(/\u0010/g, "aa").replace(/\u0011/g, "eh").replace(/\u0012/g, "ee")
+               .replace(/\u0013/g, "oh").replace(/\u0014/g, "oo")
+               .replace(/\u0001/g, "d").replace(/\u0002/g, "sh").replace(/\u0003/g, "kh");
+          return syllabifyRespell(w);
+        }).join(" ");
+      }
+      function latinPron(trackId, target) {
+        return trackId === "es" ? respellSpanish(target) : respellSomali(target);
+      }
+      var PRON_KEY_EN = {
+        es: "Pronunciation guide key: ah as in “father”, eh as in “bet”, ee as in “see”, oh as in “go”, oo as in “food”. H is silent, J sounds like a strong throaty h, LL like y, Ñ like ny in “canyon”, and R is a quick tap of the tongue. The guide is approximate — always copy the real recording.",
+        so: "Pronunciation guide key: Somali spelling is very regular, so the guide follows the letters. Double vowels (aa, ee, ii, oo, uu) are held longer. The letter c is a deep throat sound (the Arabic letter ayn) written here as ', x is a breathy h (the Arabic letter ha), dh is a retroflex d with the tongue curled back, and q is a deep k. The guide is approximate — always copy the real recording."
+      };
+      /* ---- English content overlay: swap data in place, restore Arabic ---- */
+      var ORIG_TRACKS = null, ORIG_EXTRA = null;
+      function cloneData(o) { return JSON.parse(JSON.stringify(o)); }
+      function applyContentLang() {
+        if (!ORIG_TRACKS) { ORIG_TRACKS = cloneData(TRACKS); ORIG_EXTRA = cloneData(EXTRA); }
+        var srcT = cloneData(ORIG_TRACKS), srcE = cloneData(ORIG_EXTRA);
+        if (UI_LANG === "en" && typeof EN_CONTENT !== "undefined") {
+          srcT.forEach(function (track) {
+            var en = EN_CONTENT[track.id]; if (!en) return;
+            track.nameAr = track.id === "es" ? "Spanish" : "Somali";
+            track.tagline = en.tagline;
+            track.audioNote = en.audioNote + " " + PRON_KEY_EN[track.id];
+            track.lessons.forEach(function (lesson) {
+              var el = en.lessons[lesson.id];
+              if (el) { lesson.titleAr = el.title; lesson.intro = el.intro; lesson.tip = el.tip; }
+              lesson.vocab.concat(lesson.phrases).forEach(function (item) {
+                if (en.meanings[item.meaning]) item.meaning = en.meanings[item.meaning];
+                item.pron = latinPron(track.id, item.target);
+              });
+              lesson.quiz.forEach(function (q) {
+                q.options = q.options.map(function (o) { return en.meanings[o] || o; });
+              });
+            });
+            var ex = srcE[track.id];
+            if (ex) {
+              ex.dialogues.forEach(function (d, di) {
+                var ed = en.dialogues[di]; if (!ed) return;
+                d.title = ed.title;
+                d.lines.forEach(function (ln, li) {
+                  if (ed.lines[li]) { ln[0] = ed.lines[li][0]; ln[3] = ed.lines[li][1]; }
+                  ln[2] = latinPron(track.id, ln[1]);
+                });
+              });
+              ex.grammar.forEach(function (g, gi) {
+                var eg = en.grammar[gi]; if (!eg) return;
+                g.title = eg.title; g.body = eg.body;
+                g.examples = eg.examples.map(function (pair) { return pair[0] + " — " + pair[1]; });
+              });
+              ex.situations.forEach(function (s, si) {
+                var es2 = en.situations[si]; if (!es2) return;
+                s.title = es2.title;
+                s.items.forEach(function (it, ii) {
+                  if (es2.items[ii]) it[2] = es2.items[ii];
+                  it[1] = latinPron(track.id, it[0]);
+                });
+              });
+              ex.grammarQuiz.forEach(function (q, qi) {
+                var eq = en.grammarQuiz[qi]; if (!eq) return;
+                q.prompt = eq.prompt; q.options = eq.options; q.explain = eq.explain;
+              });
+              ex.dialect = en.dialect;
+            }
+          });
+        }
+        TRACKS.length = 0; srcT.forEach(function (t) { TRACKS.push(t); });
+        Object.keys(EXTRA).forEach(function (k) { delete EXTRA[k]; });
+        Object.keys(srcE).forEach(function (k) { EXTRA[k] = srcE[k]; });
+      }
+      function applyStaticLang() {
+        var en = UI_LANG === "en";
+        document.documentElement.lang = en ? "en" : "ar";
+        document.documentElement.dir = en ? "ltr" : "rtl";
+        document.title = en ? "Kalamna | Learn Spanish and Somali" : "كلامنا | تعلّم الإسبانية والصومالية بالعربي";
+        var meta = document.querySelector('meta[name="description"]');
+        if (meta) meta.setAttribute("content", en
+          ? "Kalamna — learn Spanish and Somali from zero, with lessons, dialogues, flashcards, quizzes and real recordings."
+          : "كلامنا — تعلّم الإسبانية والصومالية بالعربي من الصفر، بدروس وحوارات وبطاقات واختبارات وتسجيلات صوتية.");
+        var brand = document.querySelector(".app-brand");
+        if (brand) { brand.textContent = en ? "Kalamna" : "كلامنا"; brand.setAttribute("aria-label", en ? "App name: Kalamna" : "اسم التطبيق: كلامنا"); }
+        var share = document.getElementById("share-app-btn");
+        if (share && share.textContent.indexOf("✅") < 0) { share.textContent = en ? "🔗 Share link" : "🔗 مشاركة الرابط"; share.setAttribute("aria-label", en ? "Share app link" : "مشاركة رابط التطبيق"); }
+        var install = document.getElementById("install-app-btn");
+        if (install) { install.textContent = en ? "⬇️ Install app" : "⬇️ تثبيت التطبيق"; install.setAttribute("aria-label", en ? "Install app" : "تثبيت التطبيق"); }
+        var upd = document.getElementById("update-app-btn");
+        if (upd && upd.textContent.indexOf("…") < 0) { upd.textContent = en ? "🔄 Update app" : "🔄 حدّث التطبيق"; upd.setAttribute("aria-label", en ? "Update app" : "حدث التطبيق"); }
+        var langBtn = document.getElementById("ui-lang-btn");
+        if (langBtn) {
+          langBtn.textContent = en ? "العربية" : "English";
+          langBtn.setAttribute("aria-label", en ? "Switch interface to Arabic" : "Switch interface to English");
+          langBtn.setAttribute("lang", en ? "ar" : "en");
+        }
+        var im = document.querySelector("#installed-message span");
+        if (im) im.textContent = en ? "✅ App installed! Open it from its icon on your home screen." : "✅ التطبيق اتثبت بنجاح! افتحه من أيقونته على الشاشة الرئيسية.";
+        var ih = document.querySelector("#install-help span");
+        if (ih) ih.textContent = /iPhone|Safari|آيفون/.test(ih.textContent)
+          ? (en ? "To install on iPhone/iPad: open the link in Safari, tap the Share button (square with arrow), then choose “Add to Home Screen”." : "للتثبيت على آيفون/آيباد: افتح الرابط في Safari، دوس زر المشاركة (المربع والسهم لفوق)، وبعدين اختار «Add to Home Screen / إضافة إلى الشاشة الرئيسية».")
+          : (en ? "To install: tap the Chrome menu (three dots ⋮) at the top, then choose “Install app”." : "للتثبيت: دوس على قائمة كروم (التلات نقط ⋮) فوق، وبعدين اختار «Install app / تثبيت التطبيق».");
+        document.querySelectorAll("#installed-message-close,#install-help-close").forEach(function (b) { b.textContent = en ? "OK" : "تمام"; });
+      }
+      function setUILang(lang) {
+        UI_LANG = lang === "en" ? "en" : "ar";
+        var st = loadSettings(); st.uiLang = UI_LANG; saveSettings(st);
+        applyContentLang();
+        applyStaticLang();
+        render(false);
+      }
       var view = { name: "home" };
       var ui = null; // per-lesson-view UI state
       var listening = null; // listening-challenge state: {questions, idx, chosen, score}
@@ -672,8 +1231,8 @@
         return "التذكير مفعّل حوالين الساعة " + (st.reminderTime || "19:00") + " (الخلفية لا تضمن الوقت الدقيق).";
       }
       function showDailyReminder() {
-        var title = "وقت المذاكرة 📚";
-        var body = "خمس دقائق إسباني أو صومالي النهارده هتفرق. افتح التطبيق وكمّل درس.";
+        var title = UI_LANG === "en" ? "Study time 📚" : "وقت المذاكرة 📚";
+        var body = UI_LANG === "en" ? "Five minutes of Spanish or Somali today will make a difference. Open the app and continue a lesson." : "خمس دقائق إسباني أو صومالي النهارده هتفرق. افتح التطبيق وكمّل درس.";
         if ("serviceWorker" in navigator && navigator.serviceWorker.ready && window.Notification && Notification.permission === "granted") {
           navigator.serviceWorker.ready.then(function (reg) {
             if (reg.showNotification) return reg.showNotification(title, { body: body, icon: "./icon.svg", tag: "daily-study" });
@@ -921,7 +1480,7 @@
           '<label class="tool-btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">⬆️ استيراد التقدم<input type="file" accept="application/json,.json" data-import-progress="1" class="sr-only"></label>' +
           '</div></section>' +
           '<div class="card"><h2 style="margin:0;font-size:18px;font-weight:800">إزاي تذاكر؟</h2>' +
-          '<ol style="margin:8px 0 0;padding:0 18px 0 0;display:grid;gap:8px;font-size:14px;line-height:1.9">' +
+          '<ol style="margin:8px 0 0;padding-inline-start:18px;display:grid;gap:8px;font-size:14px;line-height:1.9">' +
           "<li><strong>اسمع:</strong> دوس زر السماعة جنب أي كلمة أو عبارة — ودوس «بطيء» عشان تسمع النطق على مهلك.</li>" +
           "<li><strong>ردّد:</strong> قول الكلمة بصوت عالٍ بعد ما تسمعها، وقارن نطقك بدليل النطق المكتوب بالعربي.</li>" +
           "<li><strong>ثبّت:</strong> راجع البطاقات وعلّم اللي عرفته، وبعدين خد اختبار الدرس.</li>" +
@@ -1219,7 +1778,7 @@
           track.lessons.forEach(function (lesson, i) {
             var on = !!topicQuiz.selected[lesson.id];
             h +=
-              '<button type="button" data-topic-toggle="' + esc(lesson.id) + '" aria-pressed="' + on + '" aria-label="موضوع ' + esc(lesson.titleAr) + '" style="display:flex;align-items:center;gap:12px;width:100%;min-height:56px;border-radius:16px;padding:10px 14px;text-align:right;border:2px solid ' + (on ? color : "var(--border)") + ";background:" + (on ? soft : "var(--surface)") + '">' +
+              '<button type="button" data-topic-toggle="' + esc(lesson.id) + '" aria-pressed="' + on + '" aria-label="موضوع ' + esc(lesson.titleAr) + '" style="display:flex;align-items:center;gap:12px;width:100%;min-height:56px;border-radius:16px;padding:10px 14px;text-align:start;border:2px solid ' + (on ? color : "var(--border)") + ";background:" + (on ? soft : "var(--surface)") + '">' +
               '<span aria-hidden="true" style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9px;flex:none;font-size:16px;font-weight:800;color:#fff;background:' + (on ? color : "var(--surface-alt)") + '">' + (on ? "✓" : "") + "</span>" +
               '<span style="min-width:0;flex:1"><span style="display:block;font-size:16px;font-weight:700">' + (i + 1) + ". " + esc(lesson.titleAr) + "</span>" +
               '<span style="display:block;font-size:13px;color:var(--dim)">' + lesson.quiz.length + " أسئلة</span></span>" +
@@ -1780,7 +2339,7 @@
           h += '<h3 style="margin:24px 0 0;font-size:20px;font-weight:800">📐 قواعد بسيطة بالعربي</h3>';
           ex.grammar.forEach(function (g) {
             h += '<section class="card" style="margin-top:12px"><h4 style="margin:0;font-size:16px;font-weight:800;color:' + color + '">' + esc(g.title) + "</h4>" +
-              '<p style="margin:6px 0 0;font-size:14px;line-height:2">' + esc(g.body) + "</p><ul style=\"margin:8px 0 0;padding:0 18px 0 0;display:grid;gap:4px;font-size:14px;line-height:1.9\">";
+              '<p style="margin:6px 0 0;font-size:14px;line-height:2">' + esc(g.body) + "</p><ul style=\"margin:8px 0 0;padding-inline-start:18px;display:grid;gap:4px;font-size:14px;line-height:1.9\">";
             g.examples.forEach(function (e2) { h += "<li>" + esc(e2) + "</li>"; });
             h += "</ul></section>";
           });
@@ -1811,7 +2370,7 @@
           // Interactive role-play: learner supplies their own lines.
           var roleDlg = ex.dialogues[extraState.roleDlg % ex.dialogues.length];
           var userLines = roleDlg.lines.map(function (ln, idx) { return { ln: ln, idx: idx }; })
-            .filter(function (x) { return x.ln[0] === "أنت" || x.ln[0] === "Adiga"; });
+            .filter(function (x) { return x.ln[0] === "أنت" || x.ln[0] === "Adiga" || x.ln[0] === "You"; });
           h += '<section class="card" style="margin-top:16px"><h4 style="margin:0;font-size:17px;font-weight:800">🎭 لعب أدوار تفاعلي — ' + esc(roleDlg.title) + '</h4>';
           if (extraState.roleIdx >= userLines.length) {
             h += '<p style="margin:8px 0 0;line-height:1.9">خلصت لعب الأدوار ✅ نتيجتك ' + extraState.roleScore + ' من ' + userLines.length + '.</p>' +
@@ -1822,7 +2381,7 @@
             if (!extraState.roleOptions) {
               var distract = [];
               ex.dialogues.forEach(function (d) { d.lines.forEach(function (ln) {
-                if ((ln[0] === "أنت" || ln[0] === "Adiga") && ln[1] !== cur.ln[1]) distract.push(ln[1]);
+                if ((ln[0] === "أنت" || ln[0] === "Adiga" || ln[0] === "You" || ln[0] === "You") && ln[1] !== cur.ln[1]) distract.push(ln[1]);
               }); });
               extraState.roleOptions = shuffleArr([cur.ln[1]].concat(shuffleArr(distract).slice(0, 2)));
             }
@@ -1946,6 +2505,8 @@
         return n;
       }
       function certText(track) {
+        if (UI_LANG === "en") return "🏆 Kalamna course completion certificate for learning " + track.nameAr + ": I finished " + doneCount(track.id) + " of " + track.lessons.length +
+          " lessons and know " + knownCount(track.id) + " of " + totalCards(track.id) + " cards. Try Kalamna to learn Spanish and Somali: https://kalamna-app.pages.dev/";
         return "🏆 شهادة إتمام دورة «كلامنا» لتعلم " + track.nameAr + ": أنهيت " + doneCount(track.id) + " من " + track.lessons.length +
           " دروس، وعارف " + knownCount(track.id) + " من " + totalCards(track.id) + " بطاقة. جرّب «كلامنا» لتعلّم الإسبانية والصومالية بالعربي: https://ahmedshafik5050.github.io/spanish-somali-app/";
       }
@@ -2016,7 +2577,7 @@
         if (rAns && extraState.roleChoice == null) {
           extraState.roleChoice = parseInt(rAns.getAttribute("data-extra-role-answer"), 10);
           var rd = EXTRA[view.track].dialogues[extraState.roleDlg % EXTRA[view.track].dialogues.length];
-          var ul = rd.lines.filter(function (ln) { return ln[0] === "أنت" || ln[0] === "Adiga"; });
+          var ul = rd.lines.filter(function (ln) { return ln[0] === "أنت" || ln[0] === "Adiga" || ln[0] === "You"; });
           if (extraState.roleOptions[extraState.roleChoice] === ul[extraState.roleIdx][1]) extraState.roleScore++;
           render(false); return true;
         }
@@ -2054,7 +2615,9 @@
           var track = trackById(view.track);
           var w2 = window.open("", "_blank");
           if (w2) {
-            w2.document.write("<html dir='rtl' lang='ar'><head><meta charset='utf-8'><title>كلامنا | شهادة إتمام دورة</title></head><body style='font-family:sans-serif;text-align:center;padding:60px'><h1>🏆 كلامنا</h1><p style='font-size:18px;font-weight:700'>تعلّم الإسبانية والصومالية بالعربي</p><h2>شهادة إتمام دورة</h2><p>شهادة إتمام دورة تعليمية، وليست إثبات مستوى لغوي.</p><p style='font-size:20px;line-height:2'>" + esc(certText(track)) + "</p><p>" + todayKey() + "</p></body></html>");
+            w2.document.write(UI_LANG === "en"
+              ? "<html dir='ltr' lang='en'><head><meta charset='utf-8'><title>Kalamna | Course completion certificate</title></head><body style='font-family:sans-serif;text-align:center;padding:60px'><h1>🏆 Kalamna</h1><p style='font-size:18px;font-weight:700'>Learn Spanish and Somali</p><h2>Course completion certificate</h2><p>A course completion certificate, not proof of language level.</p><p style='font-size:20px;line-height:2'>" + esc(certText(track)) + "</p><p>" + todayKey() + "</p></body></html>"
+              : "<html dir='rtl' lang='ar'><head><meta charset='utf-8'><title>كلامنا | شهادة إتمام دورة</title></head><body style='font-family:sans-serif;text-align:center;padding:60px'><h1>🏆 كلامنا</h1><p style='font-size:18px;font-weight:700'>تعلّم الإسبانية والصومالية بالعربي</p><h2>شهادة إتمام دورة</h2><p>شهادة إتمام دورة تعليمية، وليست إثبات مستوى لغوي.</p><p style='font-size:20px;line-height:2'>" + esc(certText(track)) + "</p><p>" + todayKey() + "</p></body></html>");
             w2.document.close(); w2.focus(); w2.print();
           } else showToast("المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة وجرّب تاني.");
           return true;
@@ -2080,6 +2643,7 @@
           html = lessonHTML(t, lesson);
         }
         app.innerHTML = html;
+        applyI18n(app);
         refreshAudioStatuses();
         if (scroll) window.scrollTo(0, 0);
       }
@@ -2373,11 +2937,11 @@
                              dailyProgress: cleanDailyProgress, writing: cleanWriting,
                              updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : null };
             var summary = "الملف فيه " + Object.keys(cleanLessons).length + " درس منتهي و" + Object.keys(cleanKnown).length + " بطاقة معروفة.";
-            var replace = window.confirm(summary + "\n\nموافق = استبدال تقدمك الحالي بالملف.\nإلغاء = اختيار الدمج أو الإلغاء الكامل.");
+            var replace = window.confirm(translateUIText(summary + "\n\nموافق = استبدال تقدمك الحالي بالملف.\nإلغاء = اختيار الدمج أو الإلغاء الكامل."));
             var finalProgress;
             if (replace) {
               finalProgress = incoming;
-            } else if (window.confirm("تدمج الملف مع تقدمك الحالي وتاخد الأفضل من كل واحد؟\nموافق = دمج، إلغاء = ما تعملش حاجة.")) {
+            } else if (window.confirm(translateUIText("تدمج الملف مع تقدمك الحالي وتاخد الأفضل من كل واحد؟\nموافق = دمج، إلغاء = ما تعملش حاجة."))) {
               finalProgress = { lessons: {}, known: {}, activities: {}, srs: {}, daily: {}, dailyProgress: {}, writing: {}, updatedAt: null };
               [progress, incoming].forEach(function (src) {
                 Object.keys(src.lessons || {}).forEach(function (k) {
@@ -2414,7 +2978,7 @@
             } catch (e3) {}
             progress = finalProgress;
             saveProgress();
-            if (cleanSettings) saveSettings(cleanSettings);
+            if (cleanSettings) { saveSettings(cleanSettings); UI_LANG = cleanSettings.uiLang === "en" ? "en" : "ar"; applyContentLang(); applyStaticLang(); }
             showToast("اتستورد التقدم بنجاح ✅ (نسخة احتياطية من تقدمك السابق محفوظة على الجهاز)");
             render(false);
           }).catch(function () { showToast("ملف التقدم غير صالح أو مش من التطبيق ده. اختار ملف JSON صدّرته من التطبيق، وتقدمك الحالي ما اتغيرش."); });
@@ -2429,6 +2993,15 @@
         }
       });
 
+      applyContentLang();
+      applyStaticLang();
+      document.getElementById("ui-lang-btn").addEventListener("click", function () {
+        setUILang(UI_LANG === "en" ? "ar" : "en");
+      });
+      if ("MutationObserver" in window) {
+        new MutationObserver(function () { applyI18n(document.body); })
+          .observe(document.body, { childList: true, subtree: true, characterData: true });
+      }
       (function initHistory() {
         var restored = null;
         try { restored = parseHistoryEntry(window.history.state); } catch (e) { restored = null; }
@@ -2461,7 +3034,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'es-so-app-v8';
+      var APP_SW_CACHE = 'es-so-app-v9';
       function showUpdateButton() { if (updateBtn) updateBtn.hidden = false; }
       function hideUpdateButton() { if (updateBtn) updateBtn.hidden = true; }
       function checkForAppUpdate() {
@@ -2623,14 +3196,15 @@
         });
 
         shareBtn.addEventListener("click", function () {
+          var shareEn = document.documentElement.lang === "en";
           var shareData = {
-            title: "كلامنا | تعلّم الإسبانية والصومالية بالعربي",
-            text: "«كلامنا» تطبيق مجاني لتعلّم الإسبانية والصومالية بالعربي من الصفر، بدروس وحوارات وبأصوات ناطقين حقيقيين",
+            title: shareEn ? "Kalamna | Learn Spanish and Somali" : "كلامنا | تعلّم الإسبانية والصومالية بالعربي",
+            text: shareEn ? "Kalamna is a free app to learn Spanish and Somali from zero, with lessons, dialogues and real native recordings" : "«كلامنا» تطبيق مجاني لتعلّم الإسبانية والصومالية بالعربي من الصفر، بدروس وحوارات وبأصوات ناطقين حقيقيين",
             url: APP_URL
           };
           function copied() {
             var old = shareBtn.textContent;
-            shareBtn.textContent = "✅ اتنسخ الرابط";
+            shareBtn.textContent = document.documentElement.lang === "en" ? "✅ Link copied" : "✅ اتنسخ الرابط";
             setTimeout(function () { shareBtn.textContent = old; }, 2000);
           }
           function copyFallback() {
@@ -2648,7 +3222,7 @@
             try { okCopy = document.execCommand("copy"); } catch (e) { okCopy = false; }
             document.body.removeChild(ta);
             if (okCopy) copied();
-            else window.prompt("انسخ رابط التطبيق يدويًا:", APP_URL);
+            else window.prompt(document.documentElement.lang === "en" ? "Copy the app link manually:" : "انسخ رابط التطبيق يدويًا:", APP_URL);
           }
           if (navigator.share) {
             navigator.share(shareData).catch(function (err) {
