@@ -15,10 +15,13 @@
     <title>كلامنا | تعلّم الإسبانية والصومالية بالعربي</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Non-render-blocking: a slow/hanging font request must never
+         hold the installed app on its splash screen. -->
     <link
       href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
+      rel="stylesheet" media="print" onload="this.media='all'"
     />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
     <style>
       :root {
         color-scheme: light dark;
@@ -229,7 +232,36 @@
       <button type="button" id="update-notice-now">حدّث الآن</button>
       <button type="button" id="update-notice-close" class="secondary" aria-label="إغلاق إشعار التحديث">✕</button>
     </div>
-    <main id="app"></main>
+    <main id="app"><div id="boot-placeholder" style="text-align:center;padding:3rem 1rem">
+        <p style="font-size:20px;font-weight:800">كلامنا</p>
+        <p>جاري فتح التطبيق…</p>
+      </div></main>
+    <script>
+      // Boot watchdog: if the main scripts fail or hang, offer recovery
+      // that clears ONLY app-shell caches + the service worker.
+      // Progress (localStorage) and downloaded audio are never touched.
+      setTimeout(function () {
+        if (!document.getElementById("boot-placeholder")) return;
+        var el = document.getElementById("boot-placeholder");
+        el.innerHTML = "<p style='font-size:20px;font-weight:800'>كلامنا</p>" +
+          "<p>التطبيق أخد وقت طويل في الفتح.</p>" +
+          "<button type='button' id='boot-recover' style='min-height:52px;padding:12px 24px;border-radius:16px;background:#0f766e;color:#fff;font-size:16px;font-weight:700'>إصلاح وإعادة فتح (تقدمك محفوظ)</button>";
+        document.getElementById("boot-recover").addEventListener("click", function () {
+          var done = function () { window.location.reload(); };
+          var jobs = [];
+          if (window.caches) jobs.push(caches.keys().then(function (keys) {
+            return Promise.all(keys.filter(function (k) { return k.indexOf("es-so-app-") === 0; })
+              .map(function (k) { return caches.delete(k); }));
+          }).catch(function () {}));
+          if ("serviceWorker" in navigator) jobs.push(
+            navigator.serviceWorker.getRegistrations()
+              .then(function (regs) { return Promise.all(regs.map(function (r) { return r.unregister(); })); })
+              .catch(function () {}));
+          Promise.all(jobs).then(done, done);
+          setTimeout(done, 4000);
+        });
+      }, 8000);
+    </script>
     <div id="toast" role="alert"></div>
 
     <script>var AUDIO_SIZES={"es-001":5274,"es-002":9036,"es-003":11700,"es-004":9663,"es-005":9663,"es-006":13895,"es-007":6058,"es-008":6371,"es-009":9506,"es-010":9036,"es-011":5431,"es-012":5274,"es-013":5274,"es-014":5901,"es-015":5901,"es-016":6058,"es-017":6371,"es-018":5431,"es-019":9663,"es-020":10760,"es-021":6685,"es-022":8252,"es-023":9036,"es-024":7469,"es-025":11387,"es-026":6058,"es-027":7469,"es-028":7625,"es-029":10447,"es-030":10290,"es-031":8566,"es-032":6842,"es-033":7469,"es-034":7155,"es-035":10290,"es-036":7782,"es-037":5744,"es-038":6058,"es-039":13268,"es-040":12641,"es-041":4961,"es-042":5274,"es-043":9036,"es-044":11387,"es-045":9663,"es-046":9663,"es-047":5901,"es-048":10447,"es-049":10290,"es-050":11230,"es-051":5086,"es-052":8534,"es-053":9004,"es-054":9944,"es-055":7907,"es-056":5556,"es-057":6653,"es-058":6496,"es-059":7437,"es-060":6026,"es-061":8534,"es-062":5712,"es-063":9004,"es-064":8534,"es-065":6339,"es-066":8534,"es-067":9631,"es-068":6966,"es-069":7437,"es-070":5869,"es-071":6339,"es-072":6339,"es-073":6966,"es-074":7437,"es-075":5869,"es-076":6966,"es-077":7907,"es-078":5556,"es-079":7437,"es-080":7437,"es-081":7437,"es-082":7907,"es-083":10728,"es-084":7437,"es-085":6810,"es-086":7907,"es-087":8534,"es-088":9631,"es-089":6810,"es-090":5242,"es-091":5242,"es-092":9004,"es-093":7907,"es-094":6810,"es-095":7437,"es-096":6496,"es-097":7437,"es-098":6653,"es-099":6966,"es-100":6339,"es-101":6966,"es-102":6339,"es-103":7437,"es-104":6810,"es-105":7280,"es-106":6810,"es-107":7437,"es-108":7907,"es-109":7907,"es-110":7907,"so-001":7437,"so-002":11041,"so-003":10415,"so-004":11355,"so-005":9004,"so-006":11982,"so-007":9788,"so-008":9788,"so-009":14490,"so-010":11198,"so-011":4302,"so-012":5556,"so-013":6496,"so-014":5086,"so-015":6026,"so-016":4145,"so-017":6966,"so-018":6339,"so-019":17624,"so-020":10101,"so-021":5086,"so-022":5399,"so-023":5869,"so-024":5086,"so-025":7123,"so-026":6026,"so-027":6966,"so-028":7280,"so-029":18721,"so-030":17311,"so-031":6339,"so-032":6810,"so-033":5869,"so-034":7280,"so-035":7437,"so-036":6810,"so-037":6966,"so-038":6810,"so-039":16997,"so-040":13236,"so-041":4302,"so-042":5556,"so-043":9317,"so-044":12295,"so-045":13706,"so-046":15743,"so-047":10101,"so-048":10415,"so-049":16997,"so-050":18408,"so-051":9474,"so-052":7280,"so-053":7593,"so-054":9788,"so-055":7593,"so-056":6026,"so-057":7280,"so-058":6339,"so-059":8377,"so-060":10728,"so-061":7280,"so-062":9004,"so-063":6496,"so-064":7907,"so-065":8377,"so-066":8220,"so-067":8847,"so-068":8063,"so-069":7437,"so-070":7907,"so-071":6339,"so-072":5556,"so-073":9004,"so-074":6653,"so-075":6496,"so-076":6810,"so-077":5869,"so-078":13863,"so-079":14333,"so-080":8847,"so-081":7123,"so-082":8690,"so-083":8847,"so-084":9004,"so-085":8220,"so-086":11668,"so-087":9317,"so-088":17311,"so-089":6966,"so-090":12922,"so-091":8847,"so-092":6653,"so-093":7123,"so-094":9474,"so-095":6026,"so-096":6183,"so-097":5869,"so-098":6496,"so-099":14803,"so-100":14176,"so-101":6339,"so-102":6496,"so-103":6810,"so-104":6966,"so-105":9944,"so-106":8377,"so-107":8063,"so-108":8377,"so-109":10101,"so-110":12139,"so-111":8534,"so-112":33455,"so-113":22483,"so-114":14803,"so-115":16527,"so-116":17781,"so-117":29536,"so-118":20446,"so-119":13549,"so-120":19035,"so-121":32201,"so-122":26558,"so-123":22953,"so-124":30790,"so-125":24364,"so-126":20602,"so-127":33768,"so-128":11041,"so-129":16214,"so-130":13079};</script>
@@ -932,7 +964,13 @@
           });
           var nodes = [];
           while (walker.nextNode()) nodes.push(walker.currentNode);
-          nodes.forEach(function (n) { n.nodeValue = translateUIText(n.nodeValue); });
+          nodes.forEach(function (n) {
+            var v = translateUIText(n.nodeValue);
+            // Assign ONLY on change: writing the same value still queues a
+            // characterData mutation, re-triggering the observer forever
+            // (microtask loop, no paint, app stuck on splash screen).
+            if (v !== n.nodeValue) n.nodeValue = v;
+          });
           var els = (root || document.body).querySelectorAll ? (root || document.body).querySelectorAll("[aria-label],[placeholder],[title]") : [];
           els.forEach(function (el) {
             ["aria-label", "placeholder", "title"].forEach(function (a) {
@@ -3220,7 +3258,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'es-so-app-v13';
+      var APP_SW_CACHE = 'es-so-app-v14';
       // The update button occupies the install button's slot: it appears
       // there only when a genuinely newer version exists, and after the
       // update + reload it hides again and the install button returns

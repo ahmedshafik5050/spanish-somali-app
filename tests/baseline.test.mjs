@@ -315,3 +315,29 @@ test('share link, honest audio notes and update-check caching', () => {
   assert.match(sources, /AI-generated/);
   assert.match(sources, /not recorded/i);
 });
+
+test('boot cannot hang on splash: i18n changed-only, fonts non-blocking, SW cache-first', () => {
+  // Root cause of splash freeze: unconditional nodeValue writes queue
+  // characterData mutations that re-trigger the i18n observer forever.
+  assert.match(html, /if \(v !== n\.nodeValue\) n\.nodeValue = v;/);
+  assert.doesNotMatch(html, /nodes\.forEach\(function \(n\) \{ n\.nodeValue = translateUIText/);
+  // Google Fonts must not be render-blocking.
+  assert.match(html, /rel="stylesheet" media="print" onload="this\.media='all'"/);
+  // SW: cross-origin bypassed, navigation cache-first, update check network.
+  assert.match(sw, /if \(url\.origin !== self\.location\.origin\) return;/);
+  assert.match(sw, /caches\.match\(event\.request, \{ ignoreSearch: true \}\)\.then\(\(hit\)/);
+  assert.match(sw, /return hit \|\| network;/);
+  assert.match(sw, /endsWith\('\/sw\.js'\)/);
+  // Boot placeholder + recovery that preserves progress/audio.
+  assert.match(html, /id="boot-placeholder"/);
+  assert.match(html, /boot-recover/);
+  assert.doesNotMatch(html, /caches\.delete\(k\)[^\n]*audio/);
+  // Clean boot and boot with prior progress/settings both render home.
+  const clean = loadApp();
+  assert.match(clean.app.innerHTML, /كلامنا|Kalamna/);
+  const prior = loadApp({ seed: {
+    'lang-progress-v2': JSON.stringify({ lessons: { 'es-1': { done: true } }, known: {}, activities: {} }),
+    'lang-settings-v1': JSON.stringify({ uiLang: 'en' }) } });
+  assert.match(prior.app.innerHTML, /Spanish|Somali|Kalamna/);
+  assert.equal(prior.run('progress.lessons["es-1"].done'), true);
+});

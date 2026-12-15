@@ -1,4 +1,4 @@
-const APP_CACHE = 'es-so-app-v13';
+const APP_CACHE = 'es-so-app-v14';
 const AUDIO_CACHE = 'es-so-audio-v1';
 const SETTINGS_CACHE = 'es-so-settings-v1';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
@@ -6,7 +6,7 @@ const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(APP_CACHE)
-      .then((cache) => cache.addAll(CORE))
+      .then((cache) => Promise.all(CORE.map((u) => cache.add(u).catch(() => {}))))
       .then(() => self.skipWaiting())
   );
 });
@@ -35,6 +35,9 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  // Never intercept cross-origin requests (e.g. Google Fonts): a hanging
+  // third-party request must not block first paint / splash dismissal.
+  if (url.origin !== self.location.origin) return;
   if (url.pathname.includes('/audio-cache/')) {
     event.respondWith(
       caches.open(AUDIO_CACHE)
@@ -43,33 +46,35 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-  const isAudioPackage = url.origin === self.location.origin && /\/audio\/[^/]+\.json$/.test(url.pathname);
+  // Update checks must always see the network copy.
+  if (url.pathname.endsWith('/sw.js') || url.searchParams.has('update-check')) {
+    event.respondWith(fetch(event.request, { cache: 'no-store' }));
+    return;
+  }
+  const isAudioPackage = /\/audio\/[^/]+\.json$/.test(url.pathname);
+  if (isAudioPackage) {
+    // Transport only; extracted MP3 in AUDIO_CACHE is the offline copy.
+    event.respondWith(fetch(event.request).catch(() => new Response('', { status: 404 })));
+    return;
+  }
+  // App shell / navigation: cache-first with background revalidation.
+  // The installed app must open instantly from cache even on a slow or
+  // hanging network; network-first here left it stuck on the splash
+  // screen waiting for a fetch that might never settle.
   event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        if (response && response.ok && url.origin === self.location.origin) {
-          const copy = response.clone();
-          // Audio packages go to the persistent audio cache (survives app
-          // updates); everything else to the versioned app-shell cache.
-          // waitUntil keeps the worker alive until the write finishes.
-          // Audio JSON packages are transport only; the extracted MP3 in
-          // AUDIO_CACHE is the single authoritative offline copy, so do
-          // not cache the package as a second duplicate.
-          // Never cache update checks (fixed URL + no-store from the page;
-          // legacy ?update-check= URLs must not accumulate cache entries).
-          if (!isAudioPackage && !url.searchParams.has('update-check')) {
-            const write = caches.open(APP_CACHE)
-              .then((cache) => cache.put(event.request, copy))
-              .catch(() => {});
-            event.waitUntil(write);
+    caches.match(event.request, { ignoreSearch: true }).then((hit) => {
+      const network = fetch(event.request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            event.waitUntil(caches.open(APP_CACHE)
+              .then((cache) => cache.put(event.request, copy)).catch(() => {}));
           }
-        }
-        return response;
-      })
-      .catch(() => caches.match(event.request, { ignoreSearch: true })
-        .then((hit) => hit || (isAudioPackage
-          ? new Response('', { status: 404 })
-          : caches.match('./index.html'))))
+          return response;
+        })
+        .catch(() => hit || caches.match('./index.html'));
+      return hit || network;
+    })
   );
 });
 
