@@ -10,8 +10,9 @@
     <meta name="theme-color" content="#0f766e" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="إسباني وصومالي" />
-    <title>تعلم الإسبانية والصومالية للمشاركة</title>
+    <meta name="apple-mobile-web-app-title" content="كلامنا" />
+    <meta name="description" content="كلامنا — تعلّم الإسبانية والصومالية بالعربي من الصفر، بدروس وحوارات وبطاقات واختبارات وتسجيلات صوتية." />
+    <title>كلامنا | تعلّم الإسبانية والصومالية بالعربي</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -865,7 +866,9 @@
 
       function homeHTML() {
         var h =
-          '<p style="margin:0;font-size:16px;line-height:2">أهلًا بيك! هنا هتتعلم <strong>الإسبانية</strong> أو <strong>الصومالية</strong> من الصفر خالص — دروس قصيرة بالعربي، وبطاقات واختبارات تثبّت اللي اتعلمته. كل كلمة ليها زر سماعة تسمع بيه نطقها وتردّده: الإسبانية والصومالية الاتنين بتسجيلات صوتية جاهزة جوه التطبيق، وكل كلمة صومالية ليها كمان دليل نطق مكتوب بالعربي.</p>' +
+          '<header style="margin-bottom:20px;text-align:center"><h1 style="margin:0;font-size:40px;line-height:1.3;font-weight:800">كلامنا</h1>' +
+          '<p style="margin:4px 0 0;font-size:17px;font-weight:700;color:var(--dim)">تعلّم الإسبانية والصومالية بالعربي</p></header>' +
+          '<p style="margin:0;font-size:16px;line-height:2">أهلًا بيك في <strong>كلامنا</strong>! هنا هتتعلم <strong>الإسبانية</strong> أو <strong>الصومالية</strong> من الصفر خالص — دروس قصيرة بالعربي، وبطاقات واختبارات تثبّت اللي اتعلمته. كل كلمة ليها زر سماعة تسمع بيه نطقها وتردّده: الإسبانية والصومالية الاتنين بتسجيلات صوتية جاهزة جوه التطبيق، وكل كلمة صومالية ليها كمان دليل نطق مكتوب بالعربي.</p>' +
           '<div style="margin-top:20px">';
         TRACKS.forEach(function (t) { h += trackCardHTML(t); });
         h +=
@@ -1769,6 +1772,8 @@
           var streak = dailyStreak(track);
           h += '<section class="card" style="margin-top:16px;text-align:center;padding:28px 20px">' +
             '<p style="margin:0;font-size:40px">🏆</p>' +
+            '<p style="margin:4px 0 0;font-size:15px;font-weight:800">كلامنا</p>' +
+            '<p style="margin:2px 0 0;font-size:13px;color:var(--dim)">تعلّم الإسبانية والصومالية بالعربي</p>' +
             '<h3 style="margin:8px 0 0;font-size:22px;font-weight:800">' + (done >= total ? "شهادة إتمام مسار " + track.nameAr : "ملخص إنجاز " + track.nameAr) + "</h3>" +
             '<p style="margin:10px 0 0;font-size:15px;line-height:2">أنهيت ' + done + " من " + total + " دروس · عارف " + known + " من " + cards + " بطاقة<br>أيام تحدي يومي متتالية: " + streak + "<br>التاريخ: " + todayKey() + "</p>" +
             (done >= total ? '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">مبروك! خلصت المسار كله — شارك الشهادة أو اطبعها.</p>' : '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">الشهادة الكاملة تفتح بإنهاء كل الدروس، وملخصك الحالي قابل للمشاركة والطباعة برضه.</p>') +
@@ -1800,8 +1805,8 @@
         return n;
       }
       function certText(track) {
-        return "🏆 إنجازي في تعلم " + track.nameAr + ": أنهيت " + doneCount(track.id) + " من " + track.lessons.length +
-          " دروس، وعارف " + knownCount(track.id) + " من " + totalCards(track.id) + " بطاقة. جرّب التطبيق: https://ahmedshafik5050.github.io/spanish-somali-app/";
+        return "🏆 إنجازي في «كلامنا» لتعلم " + track.nameAr + ": أنهيت " + doneCount(track.id) + " من " + track.lessons.length +
+          " دروس، وعارف " + knownCount(track.id) + " من " + totalCards(track.id) + " بطاقة. جرّب «كلامنا» لتعلّم الإسبانية والصومالية بالعربي: https://ahmedshafik5050.github.io/spanish-somali-app/";
       }
       function handleExtraClick(closest) {
         var open = closest("[data-extra-open]");
@@ -1862,7 +1867,7 @@
           var track = trackById(view.track);
           var w2 = window.open("", "_blank");
           if (w2) {
-            w2.document.write("<html dir='rtl' lang='ar'><head><meta charset='utf-8'><title>شهادة إنجاز</title></head><body style='font-family:sans-serif;text-align:center;padding:60px'><h1>🏆 شهادة إنجاز</h1><p style='font-size:20px;line-height:2'>" + esc(certText(track)) + "</p><p>" + todayKey() + "</p></body></html>");
+            w2.document.write("<html dir='rtl' lang='ar'><head><meta charset='utf-8'><title>كلامنا | شهادة إنجاز</title></head><body style='font-family:sans-serif;text-align:center;padding:60px'><h1>🏆 كلامنا</h1><p style='font-size:18px;font-weight:700'>تعلّم الإسبانية والصومالية بالعربي</p><h2>شهادة إنجاز</h2><p style='font-size:20px;line-height:2'>" + esc(certText(track)) + "</p><p>" + todayKey() + "</p></body></html>");
             w2.document.close(); w2.focus(); w2.print();
           } else showToast("المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة وجرّب تاني.");
           return true;
@@ -2369,8 +2374,8 @@
 
         shareBtn.addEventListener("click", function () {
           var shareData = {
-            title: "تعلم الإسبانية والصومالية",
-            text: "تطبيق مجاني لتعلم الإسبانية والصومالية من الصفر، بالعربي وبأصوات ناطقين حقيقيين",
+            title: "كلامنا | تعلّم الإسبانية والصومالية بالعربي",
+            text: "«كلامنا» تطبيق مجاني لتعلّم الإسبانية والصومالية بالعربي من الصفر، بدروس وحوارات وبأصوات ناطقين حقيقيين",
             url: APP_URL
           };
           function copied() {
