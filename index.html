@@ -116,7 +116,9 @@
       .btn-main:disabled { opacity: .45; }
       .backlink { min-height: 44px; font-size: 14px; font-weight: 600; padding: 0 4px; }
 
-      /* lesson list: all lessons are rows inside one card, like the topic-quiz card */
+      /* lesson list: rows inside the start-lessons card, revealed by its
+         wide button exactly like the topic-quiz card's button */
+      .lessons-panel[hidden] { display: none; }
       .lesson-list { list-style: none; margin: 8px 0 0; padding: 0; }
       .lesson-row { padding: 10px 0; border-bottom: 1px solid var(--border); }
       .lesson-row:last-child { border-bottom: none; padding-bottom: 0; }
@@ -639,6 +641,8 @@
         "راجع البطاقات وعلّم اللي عرفته، وبعدين خد اختبار الدرس.": "review the flashcards, mark what you know, then take the lesson quiz.",
         "→ المساران": "← Both languages",
         "📚 ابدأ الدروس": "📚 Start the lessons",
+        "اختار الدرس": "Choose a lesson",
+        "إخفاء الدروس": "Hide lessons",
         "📝 اختبار المواضيع": "📝 Topic quiz",
         "اختار المواضيع وابدأ": "Choose topics and start",
         "🎧 تحدي الاستماع": "🎧 Listening challenge",
@@ -875,6 +879,8 @@
         [/^تمرين نطق بالميكروفون: (.+)$/, "Microphone pronunciation practice: $1"],
         [/^مسار (.+)$/, "$1 track"],
         [/^ابدأ دروس (.+)$/, "Start $1 lessons"],
+        [/^اختار درس من دروس (.+)$/, "Choose a lesson from $1 lessons"],
+        [/^إخفاء دروس (.+)$/, "Hide $1 lessons"],
         [/^اختبار مواضيع (.+)$/, "$1 topic quiz"],
         [/^افتح اختبار مواضيع (.+)$/, "Open $1 topic quiz"],
         [/^تحدي الاستماع بـ(.+)$/, "$1 listening challenge"],
@@ -1172,6 +1178,7 @@
         render(false);
       }
       var view = { name: "home" };
+      var lessonsOpen = {}; // per-track: lesson list revealed via «اختار الدرس»
       var ui = null; // per-lesson-view UI state
       var listening = null; // listening-challenge state: {questions, idx, chosen, score}
       var app = document.getElementById("app");
@@ -1618,10 +1625,13 @@
           '<div style="margin-top:16px;display:flex;align-items:center;gap:12px"><div style="flex:1">' +
           pbarHTML((done / track.lessons.length) * 100, color) +
           '</div><p style="margin:0;font-size:14px;font-weight:600;color:var(--dim)">' + done + " من " + track.lessons.length + " دروس</p></div>";
+        var lessonsShown = !!lessonsOpen[track.id];
         h +=
           '<section class="card lessons-card" aria-label="ابدأ دروس ' + esc(track.nameAr) + '" style="margin-top:20px">' +
           '<h3 style="margin:0;font-size:18px;font-weight:800">📚 ابدأ الدروس</h3>' +
-          '<p style="margin:4px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">كل دروس ' + esc(track.nameAr) + ' بالترتيب من أول درس لآخر درس — دوس على أي درس وابدأ.</p>';
+          '<p style="margin:4px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">كل دروس ' + esc(track.nameAr) + ' بالترتيب من أول درس لآخر درس — دوس على أي درس وابدأ.</p>' +
+          '<button type="button" class="btn-main" data-toggle-lessons="' + track.id + '" data-focus-key="lessons-toggle-' + track.id + '" aria-expanded="' + (lessonsShown ? "true" : "false") + '" aria-controls="lessons-panel-' + track.id + '" aria-label="' + (lessonsShown ? "إخفاء دروس " : "اختار درس من دروس ") + esc(track.nameAr) + '" style="margin-top:12px;background:' + color + '">' + (lessonsShown ? "إخفاء الدروس" : "اختار الدرس") + "</button>" +
+          '<div class="lessons-panel" id="lessons-panel-' + track.id + '"' + (lessonsShown ? "" : " hidden") + ">";
         h += '<ol class="lesson-list">';
         track.lessons.forEach(function (lesson, i) {
           var p = progress.lessons[track.id + ":" + lesson.id];
@@ -1637,7 +1647,7 @@
             '<button type="button" class="tool-btn" data-download-lesson="' + esc(lesson.id) + '">⬇️ تنزيل أصوات الموضوع</button>' +
             '<span class="note" data-audio-status="' + track.id + ':' + esc(lesson.id) + '">الحجم ' + formatBytes(lessonAudioSize(track.id, lesson)) + '</span></div></li>';
         });
-        h += "</ol>";
+        h += "</ol></div>";
         h += "</section>";
         h +=
           '<section class="card" aria-label="اختبار مواضيع ' + esc(track.nameAr) + '" style="margin-top:20px">' +
@@ -2868,6 +2878,13 @@
         if (listen) { startPlay(parseInt(listen.getAttribute("data-listen"), 10), listen.getAttribute("data-mode")); return; }
         var openTrack = closest("[data-open-track]");
         if (openTrack) { navigate({ name: "track", track: openTrack.getAttribute("data-open-track") }); return; }
+        var toggleLessons = closest("[data-toggle-lessons]");
+        if (toggleLessons) {
+          var toggleTrack = toggleLessons.getAttribute("data-toggle-lessons");
+          lessonsOpen[toggleTrack] = !lessonsOpen[toggleTrack];
+          render(false);
+          return;
+        }
         var openLesson = closest("[data-open-lesson]");
         if (openLesson) { navigate({ name: "lesson", track: view.track, lessonId: openLesson.getAttribute("data-open-lesson") }); return; }
         if (closest("[data-open-listening]")) { navigate({ name: "listening", track: view.track }); return; }
@@ -3274,7 +3291,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'es-so-app-v17';
+      var APP_SW_CACHE = 'es-so-app-v18';
       // The update button occupies the install button's slot: it appears
       // there only when a genuinely newer version exists, and after the
       // update + reload it hides again and the install button returns

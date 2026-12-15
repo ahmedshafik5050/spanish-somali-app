@@ -354,9 +354,24 @@ test('start-lessons section is first in each track, all lessons in order, before
     assert.equal(ids[0], first, id + ' starts with greetings lesson');
     assert.deepEqual(ids, [...ids].sort((x, y) => Number(x.split('-')[1]) - Number(y.split('-')[1])));
     assert.equal(new Set(ids).size, count);
-    // All lessons live as rows inside one card (same style as topic quiz),
-    // not as separate nested cards.
-    assert.match(out, /<section class="card lessons-card"[^>]*>[\s\S]*📚 ابدأ الدروس[\s\S]*<ol class="lesson-list">/);
+    // Card matches the topic-quiz card exactly: title, short description,
+    // then one wide btn-main «اختار الدرس»; lessons hidden until pressed.
+    assert.match(out, new RegExp(
+      '<section class="card lessons-card"[^>]*>' +
+      '<h3 style="margin:0;font-size:18px;font-weight:800">📚 ابدأ الدروس</h3>' +
+      '<p style="margin:4px 0 0;font-size:14px;line-height:1\\.9;color:var\\(--dim\\)">[^<]+</p>' +
+      '<button type="button" class="btn-main" data-toggle-lessons="' + id + '"[^>]*' +
+      'aria-expanded="false" aria-controls="lessons-panel-' + id + '"[^>]*' +
+      'style="margin-top:12px;background:var\\(--' + id + '\\)">اختار الدرس</button>' +
+      '<div class="lessons-panel" id="lessons-panel-' + id + '" hidden>' +
+      '<ol class="lesson-list">'));
+    // Pressing the button reveals the same ordered lessons in the card.
+    a.run(`lessonsOpen["${id}"] = true`);
+    const shown = a.run(`trackHTML(trackById("${id}"))`);
+    assert.match(shown, new RegExp('aria-expanded="true"[^>]*>إخفاء الدروس</button>' +
+      '<div class="lessons-panel" id="lessons-panel-' + id + '"><ol class="lesson-list">'));
+    assert.deepEqual([...shown.matchAll(/data-open-lesson="([^"]+)"/g)].map(m => m[1]), ids);
+    a.run(`lessonsOpen["${id}"] = false`);
     assert.equal([...out.matchAll(/class="lesson-row"/g)].length, count, id + ' lesson rows in one card');
     const cardStart = out.indexOf('class="card lessons-card"');
     const cardEnd = out.indexOf('</section>', cardStart);
@@ -368,8 +383,22 @@ test('start-lessons section is first in each track, all lessons in order, before
   }
   assert.match(html, /\.lesson-btn \{[^}]*background: transparent; border: 0;/s);
   assert.doesNotMatch(html, /\.lesson-btn \{[^}]*box-shadow: 0 1px 3px/s);
+  assert.match(html, /\.lessons-panel\[hidden\] \{ display: none; \}/);
+  // Real click path: hidden by default, shown on press, hidden again.
+  const b = loadApp();
+  b.run('view = { name: "track", track: "es" }; render(false)');
+  assert.match(b.app.innerHTML, /id="lessons-panel-es" hidden/);
+  b.click({ '[data-toggle-lessons]': b.btn({ 'data-toggle-lessons': 'es' }) });
+  assert.doesNotMatch(b.app.innerHTML, /id="lessons-panel-es" hidden/);
+  assert.match(b.app.innerHTML, /إخفاء الدروس/);
+  assert.match(b.app.innerHTML, /data-open-lesson="es-1"/);
+  b.click({ '[data-toggle-lessons]': b.btn({ 'data-toggle-lessons': 'es' }) });
+  assert.match(b.app.innerHTML, /id="lessons-panel-es" hidden/);
   // English UI strings for the new section
   assert.match(html, /"📚 ابدأ الدروس": "📚 Start the lessons"/);
+  assert.match(html, /"اختار الدرس": "Choose a lesson"/);
+  assert.match(html, /"إخفاء الدروس": "Hide lessons"/);
+  assert.match(html, /Choose a lesson from \$1 lessons/);
   assert.match(html, /Start \$1 lessons/);
   assert.match(html, /All \$1 lessons in order/);
 });
