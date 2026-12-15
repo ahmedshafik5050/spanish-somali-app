@@ -475,7 +475,9 @@
         if (!a || a.best == null) return "";
         return "أفضل نتيجة محفوظة: " + a.best + " من " + a.total + " · محاولات: " + a.attempts;
       }
-      var progress = loadProgress(); // "track:lessonId" -> {score,total}; "track:cardId" -> true
+      var progress = loadProgress();
+      if (!progress.srs || typeof progress.srs !== "object") progress.srs = {};
+      if (!progress.daily || typeof progress.daily !== "object") progress.daily = {}; // "track:lessonId" -> {score,total}; "track:cardId" -> true
       var view = { name: "home" };
       var ui = null; // per-lesson-view UI state
       var listening = null; // listening-challenge state: {questions, idx, chosen, score}
@@ -743,7 +745,7 @@
         return (
           '<span class="listen">' +
           '<button type="button" class="spk' + (playingKey === keyN ? " playing" : "") + '" data-listen="' + li + '" data-mode="normal" aria-label="اسمع نطق: ' + esc(label) + '" style="background:' + color + '">' + SPEAKER_SVG + "</button>" +
-          '<button type="button" class="slow' + (playingKey === keyS ? " playing" : "") + '" data-listen="' + li + '" data-mode="slow" aria-label="اسمع نطق بطيء: ' + esc(label) + '" style="background:' + soft + ";color:" + color + '">بطيء</button>' +
+          '<button type="button" class="slow' + (playingKey === keyS ? " playing" : "") + '" data-listen="' + li + '" data-mode="slow" aria-label="اسمع نطق بطيء: ' + esc(label) + '" style="background:' + soft + ";color:" + color + '">بطيء 0.75×</button>' +
           "</span>"
         );
       }
@@ -768,10 +770,10 @@
         }
         var done = function () { if (playingKey === key) clearPlaying(); };
         playTimer = window.setTimeout(done, 9000);
-        var rate = mode === "slow" ? 0.65 : 1;
+        var rate = mode === "slow" ? 0.75 : 1;
         if (item.audioNo == null) {
           if (item.track === "so") { notifyAudioError(); done(); }
-          else speakText(item.text, "es-ES", mode === "slow" ? 0.6 : 0.92, done);
+          else speakText(item.text, "es-ES", mode === "slow" ? 0.75 : 0.92, done);
           return;
         }
         // Cache first: a downloaded topic plays from the exact cache the
@@ -784,10 +786,10 @@
               resolveAudioData(item.track, item.audioNo).then(function (data) {
                 if (data) playRecording(data, rate, done, function () {
                   if (item.track === "so") { notifyAudioError(); done(); }
-                  else speakText(item.text, "es-ES", mode === "slow" ? 0.6 : 0.92, done);
+                  else speakText(item.text, "es-ES", mode === "slow" ? 0.75 : 0.92, done);
                 });
                 else if (item.track === "so") { notifyAudioError(); done(); }
-                else speakText(item.text, "es-ES", mode === "slow" ? 0.6 : 0.92, done);
+                else speakText(item.text, "es-ES", mode === "slow" ? 0.75 : 0.92, done);
               }).catch(function () { notifyAudioError(); done(); });
             });
             return;
@@ -796,13 +798,13 @@
             if (playingKey !== key) return;
             if (!data) {
               if (item.track === "so") { notifyAudioError(); done(); }
-              else speakText(item.text, "es-ES", mode === "slow" ? 0.6 : 0.92, done);
+              else speakText(item.text, "es-ES", mode === "slow" ? 0.75 : 0.92, done);
               return;
             }
             cacheAudio(item.track, item.audioNo).then(refreshAudioStatuses);
             playRecording(data, rate, done, function () {
               if (item.track === "so") { notifyAudioError(); done(); }
-              else speakText(item.text, "es-ES", mode === "slow" ? 0.6 : 0.92, done);
+              else speakText(item.text, "es-ES", mode === "slow" ? 0.75 : 0.92, done);
             });
           }).catch(function () {
             if (playingKey !== key) return;
@@ -923,6 +925,7 @@
           '<p style="margin:4px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">ترتيب كلمات وإكمال حوار/جملة من عبارات ' + esc(track.nameAr) + '، عشان تدرّب بناء الجملة مش الحفظ بس.</p>' +
           (activityText("exercises", track.id) ? '<p style="margin:6px 0 0;font-size:13px;color:var(--dim)">' + esc(activityText("exercises", track.id)) + '</p>' : '') +
           '<button type="button" class="btn-main" data-open-exercises="1" aria-label="ابدأ تمارين تركيب الجملة" style="margin-top:12px;background:' + color + '">ابدأ التمارين</button></section>';
+        h += extraTrackCardsHTML(track);
         h += '<ol style="list-style:none;margin:20px 0 0;padding:0;display:grid;gap:12px">';
         track.lessons.forEach(function (lesson, i) {
           var p = progress.lessons[track.id + ":" + lesson.id];
@@ -1451,6 +1454,7 @@
         if (next.name === "listening") initListening(next.track);
         if (next.name === "topicquiz") initTopicQuiz(next.track);
         if (next.name === "exercises") initExercises(next.track);
+        if (next.name === "extra") initExtra(next.track, next.mode);
         render(true);
       }
       /* Move forward to a screen, recording it so Back can return here. */
@@ -1471,6 +1475,401 @@
         else applyView(fallback);
       }
 
+      /* ================= extra learning module (dialogues, grammar, SRS...) ================= */
+      var EXTRA = {
+        es: {
+          dialogues: [
+            { id:"es-dlg-restaurant", title:"في المطعم", lines:[
+              ["النادل","Buenas tardes. ¿Qué quiere comer?","بويناس تارديس. كيه كييره كومير؟","مساء الخير. ماذا تريد أن تأكل؟"],
+              ["أنت","Quiero pollo con arroz, por favor.","كييرو بويو كون أروس، بور فابور","أريد دجاجًا مع الأرز، من فضلك."],
+              ["النادل","¿Y para beber?","إي بارا بيبير؟","وماذا للشرب؟"],
+              ["أنت","Un vaso de agua, gracias.","أون باسو دي أغوا، غراسياس","كوب ماء، شكرًا."],
+              ["النادل","Muy bien. Enseguida se lo traigo.","موي بيان. إنسيغيدا سي لو ترايغو","حسنًا جدًا. سأحضره لك فورًا."],
+              ["أنت","Perfecto, muchas gracias.","بيرفيكتو، موتشاس غراسياس","ممتاز، شكرًا جزيلًا."]]},
+            { id:"es-dlg-doctor", title:"عند الدكتور", lines:[
+              ["الدكتور","Buenos días. ¿Qué le pasa?","بوينوس دياس. كيه لي باسا؟","صباح الخير. ما بك؟"],
+              ["أنت","Me duele la cabeza desde ayer.","مي دويليه لا كابيثا ديسدي أيير","رأسي يؤلمني منذ أمس."],
+              ["الدكتور","¿Tiene fiebre también?","تيينيه فييبريه تامبيين؟","هل عندك حمى أيضًا؟"],
+              ["أنت","Sí, un poco. Estoy muy cansado.","سي، أون بوكو. إستوي موي كانسادو","نعم، قليلًا. أنا متعب جدًا."],
+              ["الدكتور","Descanse y tome esta medicina dos veces al día.","ديسكانسيه إي توميه إستا ميديسينا دوس بيثيس أل ديا","استرح وخذ هذا الدواء مرتين في اليوم."],
+              ["أنت","De acuerdo, doctor. Muchas gracias.","دي أكويردو، دوكتور. موتشاس غراسياس","حاضر يا دكتور. شكرًا جزيلًا."]]},
+            { id:"es-dlg-bank", title:"في البنك والمصلحة الحكومية", lines:[
+              ["الموظف","Buenos días. ¿En qué puedo ayudarle?","بوينوس دياس. إن كيه بويدو أيودارليه؟","صباح الخير. كيف أستطيع مساعدتك؟"],
+              ["أنت","Quiero abrir una cuenta, por favor.","كييرو أبرير أونا كوينتا، بور فابور","أريد فتح حساب، من فضلك."],
+              ["الموظف","Necesito su pasaporte y un comprobante de domicilio.","نيسيسيتو سو باسابورتيه إي أون كومبروبانتيه دي دوميسيليو","أحتاج جواز سفرك وإثبات سكن."],
+              ["أنت","Aquí tiene los documentos.","أكي تيينيه لوس دوكومينتوس","تفضل، هذه هي المستندات."],
+              ["الموظف","Firme aquí, por favor.","فيرميه أكي، بور فابور","وقّع هنا من فضلك."],
+              ["أنت","¿Cuándo estará lista la tarjeta?","كواندو إستارا ليستا لا تارخيتا؟","متى ستكون البطاقة جاهزة؟"]]},
+            { id:"es-dlg-neighbour", title:"مع الجيران والمواصلات", lines:[
+              ["الجار","Hola, soy tu vecino. ¿Cómo estás?","أولا، سوي تو بيثينو. كومو إستاس؟","مرحبًا، أنا جارك. كيف حالك؟"],
+              ["أنت","Muy bien, gracias. ¿Y tú?","موي بيان، غراسياس. إي تو؟","بخير جدًا، شكرًا. وأنت؟"],
+              ["الجار","Bien. ¿Vas al trabajo en autobús?","بيان. باس أل تراباخو إن أوتوبوس؟","بخير. هل تذهب إلى العمل بالحافلة؟"],
+              ["أنت","Sí, tomo el autobús número cinco.","سي، تومو إل أوتوبوس نوميرو ثينكو","نعم، آخذ الحافلة رقم خمسة."],
+              ["الجار","La parada está al final de la calle.","لا بارادا إستا أل فينال دي لا كاييه","المحطة في نهاية الشارع."],
+              ["أنت","Gracias por tu ayuda. ¡Hasta luego!","غراسياس بور تو أيودا. أستا لويغو!","شكرًا لمساعدتك. إلى اللقاء!"]]}
+          ],
+          grammar: [
+            { title:"ser و estar: فعلان بمعنى «يكون»", body:"ser للهوية والصفات الثابتة: Soy egipcio (أنا مصري)، La casa es grande (البيت كبير). وestar للحالة والمكان المؤقت: Estoy cansado (أنا متعب)، Estoy en casa (أنا في البيت). قاعدة سريعة: لو الحال ممكن يتغير بكرة، استخدم estar.", examples:["Soy estudiante. — أنا طالب.","Estoy bien, gracias. — أنا بخير، شكرًا.","¿Dónde está la estación? — أين المحطة؟"]},
+            { title:"التذكير والتأنيث وأدوات التعريف", body:"أغلب الأسماء المنتهية بـ o مذكرة (el libro الكتاب) والمنتهية بـ a مؤنثة (la casa البيت)، والصفة تتبع الاسم: casa grande / libro nuevo. للجمع: los libros, las casas. استثناءات مشهورة: el día (اليوم)، la mano (اليد).", examples:["el coche nuevo — السيارة الجديدة","la mesa grande — الطاولة الكبيرة","los niños — الأولاد"]},
+            { title:"الضمائر وحروف الجر الأساسية", body:"yo أنا، tú أنت، él/ella هو/هي، nosotros نحن، ellos هم. حروف الجر: en في/على، de من، a إلى، con مع، para لأجل، sin بدون. لاحظ: a + el = al (voy al mercado أذهب إلى السوق)، de + el = del.", examples:["Voy a la escuela. — أذهب إلى المدرسة.","Estoy con mi familia. — أنا مع عائلتي.","Esto es para ti. — هذا لك."]},
+            { title:"تصريف الحاضر للأفعال المنتظمة", body:"أفعال -ar: hablar → hablo, hablas, habla. أفعال -er: comer → como, comes, come. أفعال -ir: vivir → vivo, vives, vive. النهاية نفسها تخبرك بالفاعل، فغالبًا نحذف الضمير: Hablo español = أتكلم الإسبانية.", examples:["Trabajo todos los días. — أعمل كل يوم.","¿Dónde vives? — أين تسكن؟","Comemos a las dos. — نأكل في الساعة الثانية."]}
+          ],
+          situations: [
+            { title:"رسمي وحكومي وبنك", items:[
+              ["Necesito renovar mi pasaporte.","نيسيسيتو رينوبار مي باسابورتيه","أحتاج تجديد جواز سفري."],
+              ["¿Dónde está la oficina de correos?","دونديه إستا لا أوفيثينا دي كوريوس؟","أين مكتب البريد؟"],
+              ["Quiero cambiar dinero, por favor.","كييرو كامبيار دينرو، بور فابور","أريد تغيير نقود، من فضلك."],
+              ["¿Cuál es el tipo de cambio hoy?","كوال إس إل تيبو دي كامبيو أوي؟","ما سعر الصرف اليوم؟"],
+              ["Tengo una cita a las diez.","تينغو أونا ثيتا أ لاس دييث","عندي موعد في الساعة العاشرة."]]},
+            { title:"مواصلات بالتفصيل", items:[
+              ["¿A qué hora sale el próximo tren?","أ كيه أورا ساليه إل بروكسيمو ترين؟","في أي ساعة يغادر القطار التالي؟"],
+              ["Un billete de ida y vuelta, por favor.","أون بيييتيه دي إيدا إي بويلتا، بور فابور","تذكرة ذهاب وعودة، من فضلك."],
+              ["¿Esta línea va al centro?","إستا لينيا با أل ثينترو؟","هل هذا الخط يذهب إلى وسط المدينة؟"],
+              ["Pare aquí, por favor.","باريه أكي، بور فابور","توقف هنا من فضلك."],
+              ["¿Cuánto cuesta hasta el aeropuerto?","كوانتو كويستا أستا إل أيروبوييرتو؟","كم تكلفة الذهاب إلى المطار؟"]]},
+            { title:"جيران وعمل", items:[
+              ["Encantado de conocerte, vecino.","إنكانتادو دي كونوثييرتيه، بيثينو","سعيد بمعرفتك يا جار."],
+              ["Si necesitas algo, llámame.","سي نيسيسيتاس ألغو، ياماميه","إذا احتجت شيئًا، اتصل بي."],
+              ["Trabajo de lunes a viernes.","تراباخو دي لونيس أ بيرنيس","أعمل من الاثنين إلى الجمعة."],
+              ["La reunión empieza a las nueve.","لا ريونيون إمبييثا أ لاس نويبيه","الاجتماع يبدأ في التاسعة."],
+              ["¿Puedes enviarme el informe hoy?","بويديس إنبيارميه إل إنفورميه أوي؟","هل تستطيع إرسال التقرير لي اليوم؟"]]}
+          ],
+          dialect: "إسبانيا مقابل أمريكا اللاتينية: في إسبانيا يُستخدم vosotros (أنتم) وتصريفه، وفي أمريكا اللاتينية يُقال ustedes للجميع. كلمات تختلف: coche (إسبانيا) مقابل carro/auto (لاتيني) للسيارة، وordenador مقابل computadora للحاسوب. النطق: حرفا c قبل e/i وz يُنطقان «ث» في معظم إسبانيا و«س» في أمريكا اللاتينية. المحتوى هنا محايد يفهمه الطرفان، مع التنبيه عند الاختلاف المهم."
+        },
+        so: {
+          dialogues: [
+            { id:"so-dlg-restaurant", title:"Maqaayadda — في المطعم", lines:[
+              ["Adeegaha","Salaam. Maxaad rabtaa inaad cunto?","سلام. ماحاد رابتا إيناد كونتو؟","مرحبًا. ماذا تريد أن تأكل؟"],
+              ["Adiga","Waxaan rabaa bariis iyo hilib, fadlan.","وحان رابا باريس إيو هيليب، فدلان","أريد أرزًا ولحمًا، من فضلك."],
+              ["Adeegaha","Maxaad cabaysaa?","ماحاد كابايسا؟","ماذا ستشرب؟"],
+              ["Adiga","Biyo qabow, mahadsanid.","بيو قابو، ماهادسانيد","ماء بارد، شكرًا."],
+              ["Adeegaha","Haye, waan kuu keenayaa hadda.","هاييه، وان كو كينايا هادا","حسنًا، سأحضره لك الآن."],
+              ["Adiga","Aad baad u mahadsan tahay.","آد باد أو ماهادسان تاهاي","شكرًا جزيلًا لك."]]},
+            { id:"so-dlg-doctor", title:"Dhakhtarka — عند الدكتور", lines:[
+              ["Dhakhtarka","Salaam. Maxaa ku haya?","سلام. ماحا كو هايا؟","مرحبًا. ما بك؟"],
+              ["Adiga","Madaxaa i xanuunaya shalay ilaa maanta.","ماداحا إي حانونايا شالاي إيلا مانتا","رأسي يؤلمني من أمس إلى اليوم."],
+              ["Dhakhtarka","Qandho ma leedahay?","قاندو ما ليداهاي؟","هل عندك حمى؟"],
+              ["Adiga","Haa, wax yar. Aad baan u daalanahay.","ها، وح يار. آد بان أو دالاناهاي","نعم، قليلًا. أنا متعب جدًا."],
+              ["Dhakhtarka","Nasasho qaado, dawadanna cab laba jeer maalintii.","ناساشو قادو، داوادانا كاب لابا جير مالينتي","خذ راحة، واشرب هذا الدواء مرتين في اليوم."],
+              ["Adiga","Haye dhakhtar, mahadsanid.","هاييه دحتر، ماهادسانيد","حاضر يا دكتور، شكرًا."]]},
+            { id:"so-dlg-bank", title:"Bangiga iyo xafiiska — البنك والمصلحة", lines:[
+              ["Shaqaalaha","Salaam. Sideen kuu caawin karaa?","سلام. سيدين كو كاوين كارا؟","مرحبًا. كيف أستطيع مساعدتك؟"],
+              ["Adiga","Waxaan rabaa inaan furto xisaab cusub.","وحان رابا إينان فورتو حسااب كوسوب","أريد فتح حساب جديد."],
+              ["Shaqaalaha","Waxaan u baahanahay baasaboorkaaga.","وحان أو باهاناهاي باسابوركاغا","أحتاج جواز سفرك."],
+              ["Adiga","Halkan waa dukumentiyadii.","هالكان وا دوكومينتيادي","ها هي المستندات."],
+              ["Shaqaalaha","Fadlan halkan saxiix.","فدلان هالكان سحيح","وقّع هنا من فضلك."],
+              ["Adiga","Goorma ayay kaarku diyaar noqonaysaa?","غورما أياي كاركو ديار نقونايسا؟","متى ستكون البطاقة جاهزة؟"]]},
+            { id:"so-dlg-neighbour", title:"Deriska iyo gaadiidka — الجيران والمواصلات", lines:[
+              ["Deriska","Salaam, anigu waxaan ahay deriskaaga. Sidee tahay?","سلام، أنيغو وحان أهاي ديريسكاغا. سيدي تاهاي؟","مرحبًا، أنا جارك. كيف حالك؟"],
+              ["Adiga","Waan fiicanahay, mahadsanid. Adiguna?","وان فيكاناهاي، ماهادسانيد. أديغونا؟","أنا بخير، شكرًا. وأنت؟"],
+              ["Deriska","Waan fiicanahay. Bas ma ku tagtaa shaqada?","وان فيكاناهاي. باس ما كو تاغتا شاقادا؟","بخير. هل تذهب إلى العمل بالحافلة؟"],
+              ["Adiga","Haa, waxaan raacaa baska lambarkiisu yahay shan.","ها، وحان راكا باسكا لامباركيسو ياهاي شان","نعم، أركب الحافلة رقم خمسة."],
+              ["Deriska","Joogsigu waa dhammaadka waddada.","جوغسيغو وا دامادكا وادادا","المحطة في نهاية الشارع."],
+              ["Adiga","Waad mahadsan tahay. Nabad gelyo!","واد ماهادسان تاهاي. ناباد غيليو!","شكرًا لك. إلى اللقاء!"]]}
+          ],
+          grammar: [
+            { title:"الضمائر المنفصلة والمتصلة", body:"المنفصلة: aniga أنا، adiga أنت، isaga هو، iyada هي، annaga نحن، idinka أنتم، iyaga هم. والمتصلة تلحق الفعل أو الاسم: -kayga لي/خاصتي (buuggayga كتابي)، -kaaga لك، -kiisa له، -keeda لها. وضمائر الفاعل القصيرة قبل الفعل: waan (أنا)، waad (أنت)، wuu (هو)، way (هي/هم).", examples:["Aniga waa macallin. — أنا معلم.","Buuggaygu waa cusub yahay. — كتابي جديد.","Waan tagayaa. — أنا ذاهب."]},
+            { title:"أداة التعريف في آخر الاسم", body:"الصومالية تلحق أداة التعريف بآخر الاسم وتتغير حسب النوع: buug (كتاب) → buugga (الكتاب)، gabar (بنت) → gabarta (البنت)، miis (طاولة) → miiska. النهايات الشائعة: -ka/-ga للمذكر و-ta/-da للمؤنث.", examples:["albaabka — الباب","daaqadda — النافذة","magaalada — المدينة"]},
+            { title:"حروف الجر والاتجاهات", body:"ku في/على، ka من، u إلى/لأجل، la مع، ilaa حتى. وتندمج مع الضمائر: ii لي، kuu لك، noo لنا. مثال: ii keen = أحضر لي، kuu keenayaa = سأحضر لك.", examples:["Waxaan joogaa guriga. — أنا في البيت.","Ka imid magaalada. — جئت من المدينة.","La soco saaxiibkay. — اذهب مع صديقي."]},
+            { title:"زمن الحاضر والمستقبل القريب", body:"الحاضر المستمر بـ -ayaa: waan akhrinayaa (أنا أقرأ الآن). والمستقبل بـ doonaa: waan tagi doonaa (سأذهب). والماضي بـ -ay: waan tagay (ذهبت). لاحظ أن waan/waad/wuu تتغير مع الفاعل.", examples:["Waan shaqaynayaa. — أنا أعمل الآن.","Berri waan iman doonaa. — سآتي غدًا.","Shalay waan seexday. — نمت أمس."]}
+          ],
+          situations: [
+            { title:"رسمي وحكومي وبنك", items:[
+              ["Waxaan rabaa inaan cusboonaysiiyo baasaboorkayga.","وحان رابا إينان كوسبونايسييو باسابوركايغا","أريد تجديد جواز سفري."],
+              ["Xafiiska boostadu xaggee buu ku yaallaa?","حفييسكا بوستادو حاغي بو كو يالا؟","أين يقع مكتب البريد؟"],
+              ["Waxaan rabaa inaan lacag sarifo, fadlan.","وحان رابا إينان لاكاغ ساريفو، فدلان","أريد صرف نقود، من فضلك."],
+              ["Sarifka maanta waa imisa?","ساريفكا مانتا وا إيميسا؟","كم سعر الصرف اليوم؟"],
+              ["Waxaan leeyahay ballan tobanka.","وحان لياهاي بالان توبانكا","عندي موعد في العاشرة."]]},
+            { title:"مواصلات بالتفصيل", items:[
+              ["Tareenka xiga goorma ayuu baxayaa?","تارينكا حيغا غورما أيو باحايا؟","متى يغادر القطار التالي؟"],
+              ["Tigidh tegid iyo soo noqosho, fadlan.","تيغيد تيغيد إيو سو نقوشو، فدلان","تذكرة ذهاب وعودة، من فضلك."],
+              ["Jidkani ma tagaa bartamaha magaalada?","جيدكاني ما تاغا بارتاماها ماغالادا؟","هل هذا الطريق يذهب إلى وسط المدينة؟"],
+              ["Halkan istaag, fadlan.","هالكان إستاغ، فدلان","توقف هنا من فضلك."],
+              ["Imisa ayay ku kacaysaa garoonka diyaaradaha?","إيميسا أياي كو كاكايسا غارونكا دياراداها؟","كم تكلفة الذهاب إلى المطار؟"]]},
+            { title:"جيران وعمل (مفيد في الخليج أيضًا)", items:[
+              ["Ku soo dhawoow, deris.","كو سو داوو، ديريس","مرحبًا بك يا جار."],
+              ["Haddii aad wax u baahato, ii soo wac.","هادي آد وح أو باهاتو، إي سو واك","إذا احتجت شيئًا، اتصل بي."],
+              ["Waxaan shaqeeyaa Isniin ilaa Jimce.","وحان شاقييا إسنين إيلا جيمكي","أعمل من الاثنين إلى الجمعة."],
+              ["Kulanku wuxuu bilaabmayaa sagaalka.","كولانكو وحاو بيلابمايا ساغالكا","الاجتماع يبدأ في التاسعة."],
+              ["Ma ii soo diri kartaa warbixinta maanta?","ما إي سو ديري كارتا واربيحينتا مانتا؟","هل تستطيع إرسال التقرير لي اليوم؟"]]}
+          ],
+          dialect: "المحتوى هنا بالصومالية المعيارية (اللهجة الشمالية/الفصحى المكتوبة) وهي المفهومة في الصومال وجيبوتي وشمال شرق كينيا وشرق إثيوبيا. توجد لهجات جنوبية مثل الماي (Maay) تختلف كثيرًا في المفردات والنطق، فلو هدفك منطقة بعينها أخبرنا. النطق بالحروف العربية هنا تقريبي للمساعدة فقط: حرفا c وx أصوات حلقية لا مقابل دقيق لها بالعربية، فاعتمد على التسجيلات الحقيقية في الدروس."
+        }
+      };
+      var extraState = null;
+      function ensureProgressExtra() {
+        if (!progress.srs || typeof progress.srs !== "object") progress.srs = {};
+        if (!progress.daily || typeof progress.daily !== "object") progress.daily = {};
+      }
+      function todayKey() {
+        var d = new Date();
+        return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+      }
+      function allCards(track) {
+        var out = [];
+        track.lessons.forEach(function (l) {
+          l.vocab.concat(l.phrases).forEach(function (c) { out.push({ card: c, lesson: l }); });
+        });
+        return out;
+      }
+      function extraTrackCardsHTML(track) {
+        ensureProgressExtra();
+        var color = tColor(track.id);
+        var due = srsDueCards(track).length;
+        var dailyDone = !!progress.daily[todayKey() + ":" + track.id];
+        var done = doneCount(track.id), total = track.lessons.length;
+        function card(icon, title, desc, mode, btn) {
+          return '<section class="card" style="margin-top:20px"><h3 style="margin:0;font-size:18px;font-weight:800">' + icon + " " + title + "</h3>" +
+            '<p style="margin:4px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">' + desc + "</p>" +
+            '<button type="button" class="btn-main" data-extra-open="' + mode + '" style="margin-top:12px;background:' + color + '">' + btn + "</button></section>";
+        }
+        return card("💬", "حوارات وقواعد ومواقف", "حوارات قصيرة كاملة (مطعم، دكتور، بنك، جيران) تسمعها سطرًا سطرًا أو كاملة، وشرح قواعد بسيط بالعربي، ومواقف رسمية وبنك ومواصلات وعمل، وملحوظات لهجات.", "dialogues", "افتح الحوارات والقواعد") +
+          card("🔁", "المراجعة المتباعدة", due ? ("عندك " + due + " بطاقة مستحقة للمراجعة النهاردة — اللي تنساه يرجع أسرع، واللي تعرفه يتباعد.") : "مفيش بطاقات مستحقة النهاردة. المراجعة المتباعدة ترجع لك اللي نسيته في الوقت الصح.", "srs", "ابدأ المراجعة") +
+          card("✍️", "تدريب كتابة جملة كاملة", "اكتب الجملة كلها بـ" + track.nameAr + " من معناها بالعربي، وهنصحح لك فورًا.", "writing", "ابدأ الكتابة") +
+          card("🌅", "التحدي اليومي", dailyDone ? "خلصت تحدي النهاردة ✅ خمس عبارات في خمس دقايق — ارجع بكرة." : "خمس عبارات بس النهاردة، خمس دقايق وتبني عادة.", "daily", dailyDone ? "شوف تحدي النهاردة" : "ابدأ تحدي النهاردة") +
+          card("🏆", "شهادة وملخص الإنجاز", done >= total ? "خلصت كل الدروس! شهادتك جاهزة للمشاركة أو الطباعة." : ("أنهيت " + done + " من " + total + " دروس. ملخص إنجازك جاهز، والشهادة تكمل بإنهاء كل الدروس."), "cert", "شوف ملخص الإنجاز");
+      }
+      function initExtra(trackId, mode) {
+        ensureProgressExtra();
+        extraState = { track: trackId, mode: mode || "dialogues", dlg: 0, srsQueue: null, srsIdx: 0, srsRevealed: false, srsDone: 0,
+          writePool: null, writeIdx: 0, writeResult: null, dailyIdx: 0, dailyRevealed: false };
+        if (mode === "srs") { extraState.srsQueue = srsDueCards(trackById(trackId)).slice(0, 20); }
+        if (mode === "writing") { extraState.writePool = shuffleArr(sentencePool(trackById(trackId))).slice(0, 8); }
+      }
+      function sentencePool(track) {
+        var out = [];
+        track.lessons.forEach(function (l) { l.phrases.forEach(function (p) { out.push({ target: p.target, meaning: p.meaning }); }); });
+        EXTRA[track.id].dialogues.forEach(function (d) { d.lines.forEach(function (ln) { out.push({ target: ln[1], meaning: ln[3] }); }); });
+        EXTRA[track.id].situations.forEach(function (s) { s.items.forEach(function (it) { out.push({ target: it[0], meaning: it[2] }); }); });
+        return out;
+      }
+      function srsDueCards(track) {
+        ensureProgressExtra();
+        var today = todayKey();
+        return allCards(track).filter(function (x) {
+          var st = progress.srs[track.id + ":" + x.card.id];
+          if (!st) return !progress.known[track.id + ":" + x.card.id];
+          return st.due <= today;
+        });
+      }
+      function speakDialogue(trackId, dlg, rate) {
+        stopCurrentSound();
+        if (!("speechSynthesis" in window)) { showToast("المتصفح ده ما بيدعمش قراءة النصوص صوتيًا. اقرأ الحوار سطرًا سطرًا وردّده."); return; }
+        var lang = trackId === "es" ? "es-ES" : "so-SO";
+        var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        var voice = null;
+        voices.forEach(function (v) { if (!voice && v.lang && v.lang.toLowerCase().indexOf(lang.slice(0, 2)) === 0) voice = v; });
+        if (trackId === "so" && !voice) {
+          showToast("مفيش صوت صومالي مولّد في متصفحك، فمش هنقرأ الحوار بصوت غلط. التسجيلات الحقيقية موجودة في الدروس، وهنا اقرأ وردّد وجرّب الميكروفون.");
+          return;
+        }
+        showToast("🔊 قراءة مولّدة من المتصفح للحوار كاملًا (مش تسجيل ناطق حقيقي).");
+        dlg.lines.forEach(function (ln) {
+          var u = new SpeechSynthesisUtterance(ln[1]);
+          u.lang = lang; u.rate = rate; if (voice) u.voice = voice;
+          window.speechSynthesis.speak(u);
+        });
+      }
+      function extraHTML() {
+        var track = trackById(view.track || "es");
+        if (!extraState || extraState.track !== track.id) initExtra(track.id, view.mode);
+        var color = tColor(track.id), soft = tSoft(track.id);
+        var mode = extraState.mode;
+        var titles = { dialogues: "💬 حوارات وقواعد ومواقف", srs: "🔁 المراجعة المتباعدة", writing: "✍️ تدريب كتابة جملة كاملة", daily: "🌅 التحدي اليومي", cert: "🏆 شهادة وملخص الإنجاز" };
+        var h = '<button type="button" class="backlink" data-nav="track" style="color:' + color + '">→ كل دروس ' + esc(track.nameAr) + "</button>" +
+          '<h2 style="margin:4px 0 0;font-size:24px;font-weight:800">' + titles[mode] + " — " + esc(track.nameAr) + "</h2>";
+        if (mode === "dialogues") {
+          var ex = EXTRA[track.id];
+          h += '<p style="margin:8px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">حوارات كاملة من ٦ سطور: اسمع الحوار كله أو كل سطر لوحده، وردّد بصوت عالٍ. قراءة الحوار الكامل مولّدة من المتصفح وليست تسجيل ناطق حقيقي؛ التسجيلات الحقيقية في الدروس. زر «بطيء» بسرعة 0.75×.</p>';
+          ex.dialogues.forEach(function (d, di) {
+            h += '<section class="card" style="margin-top:16px"><h3 style="margin:0;font-size:18px;font-weight:800">' + esc(d.title) + "</h3>" +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+              '<button type="button" class="tool-btn" data-extra-play-dlg="' + di + ':1">▶️ اسمع الحوار كاملًا</button>' +
+              '<button type="button" class="tool-btn" data-extra-play-dlg="' + di + ':0.75">🐢 اسمعه بطيء 0.75×</button></div><ul class="vlist">';
+            d.lines.forEach(function (ln) {
+              h += '<li class="vrow"><div style="min-width:0"><p style="margin:0;font-size:12px;color:var(--dim)">' + esc(ln[0]) + '</p>' +
+                '<p class="tgt">' + esc(ln[1]) + '</p><p class="sub">النطق التقريبي: ' + esc(ln[2]) + " · " + esc(ln[3]) + "</p></div>" +
+                listenHTML(track.id, ln[1], null, ln[1]) +
+                '<button type="button" class="mic-btn" data-pronounce-track="' + track.id + '" data-pronounce-text="' + esc(ln[1]) + '" aria-label="تمرين نطق بالميكروفون">🎙️</button></li>';
+            });
+            h += "</ul></section>";
+          });
+          h += '<h3 style="margin:24px 0 0;font-size:20px;font-weight:800">📐 قواعد بسيطة بالعربي</h3>';
+          ex.grammar.forEach(function (g) {
+            h += '<section class="card" style="margin-top:12px"><h4 style="margin:0;font-size:16px;font-weight:800;color:' + color + '">' + esc(g.title) + "</h4>" +
+              '<p style="margin:6px 0 0;font-size:14px;line-height:2">' + esc(g.body) + "</p><ul style=\"margin:8px 0 0;padding:0 18px 0 0;display:grid;gap:4px;font-size:14px;line-height:1.9\">";
+            g.examples.forEach(function (e2) { h += "<li>" + esc(e2) + "</li>"; });
+            h += "</ul></section>";
+          });
+          h += '<h3 style="margin:24px 0 0;font-size:20px;font-weight:800">🧭 مواقف ناقصة: رسمي وبنك ومواصلات وجيران وعمل</h3>';
+          ex.situations.forEach(function (s) {
+            h += '<section class="card" style="margin-top:12px"><h4 style="margin:0;font-size:16px;font-weight:800;color:' + color + '">' + esc(s.title) + '</h4><ul class="vlist">';
+            s.items.forEach(function (it) {
+              h += '<li class="vrow"><div style="min-width:0"><p class="tgt">' + esc(it[0]) + '</p><p class="sub">النطق التقريبي: ' + esc(it[1]) + " · " + esc(it[2]) + "</p></div>" +
+                listenHTML(track.id, it[0], null, it[0]) +
+                '<button type="button" class="mic-btn" data-pronounce-track="' + track.id + '" data-pronounce-text="' + esc(it[0]) + '" aria-label="تمرين نطق بالميكروفون">🎙️</button></li>';
+            });
+            h += "</ul></section>";
+          });
+          h += '<section class="card" style="margin-top:16px;background:' + soft + '"><h4 style="margin:0;font-size:16px;font-weight:800">🗣️ اللهجات ودقة النطق التقريبي</h4>' +
+            '<p style="margin:6px 0 0;font-size:14px;line-height:2">' + esc(ex.dialect) + "</p>" +
+            '<p style="margin:6px 0 0;font-size:14px;line-height:2">النطق المكتوب بالحروف العربية تقريبي للمساعدة على البداية فقط، ومش بديل عن سماع التسجيل الحقيقي؛ راجعناه مقابل قواعد نطق اللغة (زي صمت H في الإسبانية وأصوات c/x الحلقية في الصومالية)، ولسه مراجعة ناطق أصلي لكل بطاقة هدفًا لاحقًا.</p></section>';
+        } else if (mode === "srs") {
+          var q = extraState.srsQueue || [];
+          if (extraState.srsIdx >= q.length) {
+            h += '<div style="margin-top:24px;border-radius:24px;padding:24px;text-align:center;background:' + soft + '">' +
+              '<p style="margin:0;font-size:20px;font-weight:800">' + (q.length ? "خلصت مراجعة النهاردة ✅" : "مفيش بطاقات مستحقة النهاردة 🎉") + "</p>" +
+              '<p style="margin:6px 0 0;font-size:14px;color:var(--dim)">راجعت ' + extraState.srsDone + ' بطاقة. اللي عرفته هيتباعد (١، ٣، ٧، ١٤، ٣٠ يوم)، واللي لسه هييرجع بكرة.</p>' +
+              '<button type="button" class="btn-main" data-extra-open="srs" style="margin-top:14px;background:' + color + '">راجع تاني</button></div>';
+          } else {
+            var x = q[extraState.srsIdx], c = x.card;
+            h += '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">بطاقة ' + (extraState.srsIdx + 1) + " من " + q.length + " · " + esc(x.lesson.titleAr) + "</p>" +
+              '<div class="flash" style="cursor:default"><span dir="ltr" style="display:block;font-size:28px;font-weight:800">' + esc(c.target) + "</span>" +
+              '<span style="display:block;margin-top:8px;font-size:14px;color:var(--dim)">النطق التقريبي: ' + esc(c.pron) + "</span>" +
+              (extraState.srsRevealed ? '<span style="display:block;margin-top:16px;font-size:22px;font-weight:700">' + esc(c.meaning) + "</span>" : "") + "</div>" +
+              '<div style="margin-top:12px;display:flex;justify-content:center;gap:8px;align-items:center">' + listenHTML(track.id, c.target, c.audioNo, c.target) +
+              '<button type="button" class="mic-btn" data-pronounce-track="' + track.id + '" data-pronounce-text="' + esc(c.target) + '">🎙️</button></div>';
+            if (!extraState.srsRevealed) {
+              h += '<button type="button" class="btn-main" data-extra-srs-reveal="1" style="margin-top:14px;background:' + color + '">شوف المعنى</button>';
+            } else {
+              h += '<div style="margin-top:14px;display:flex;gap:8px">' +
+                '<button type="button" data-extra-srs-grade="0" style="height:52px;flex:1;border-radius:16px;border:1px solid var(--border);background:var(--surface);font-size:16px;font-weight:700">لسه بنساها</button>' +
+                '<button type="button" data-extra-srs-grade="1" style="height:52px;flex:1;border-radius:16px;font-size:16px;font-weight:700;color:#fff;background:var(--good)">عارفها ✓</button></div>';
+            }
+          }
+        } else if (mode === "writing") {
+          var pool = extraState.writePool || [];
+          if (extraState.writeIdx >= pool.length) {
+            h += '<div style="margin-top:24px;border-radius:24px;padding:24px;text-align:center;background:' + soft + '"><p style="margin:0;font-size:20px;font-weight:800">خلصت جولة الكتابة ✅</p>' +
+              '<button type="button" class="btn-main" data-extra-open="writing" style="margin-top:14px;background:' + color + '">جولة جديدة</button></div>';
+          } else {
+            var w = pool[extraState.writeIdx];
+            h += '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">جملة ' + (extraState.writeIdx + 1) + " من " + pool.length + " — اكتبها بـ" + track.nameAr + ":</p>" +
+              '<section class="card" style="margin-top:12px"><p style="margin:0;font-size:20px;font-weight:700">' + esc(w.meaning) + "</p>" +
+              '<input id="extra-write-input" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="اكتب الجملة هنا…" style="margin-top:14px;width:100%;min-height:52px;border-radius:14px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);padding:10px 14px;font-size:17px;text-align:left">' +
+              (extraState.writeResult ? '<p style="margin:12px 0 0;font-size:15px;line-height:1.9">' + extraState.writeResult + "</p>" : "") +
+              '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' +
+              '<button type="button" class="tool-btn" data-extra-write-check="1">صحّح لي</button>' +
+              '<button type="button" class="tool-btn" data-extra-write-show="1">شوف الإجابة</button>' +
+              '<button type="button" class="tool-btn" data-extra-write-next="1">الجملة اللي بعدها ←</button></div></section>';
+          }
+        } else if (mode === "daily") {
+          var items = dailyItems(track);
+          var doneToday = !!progress.daily[todayKey() + ":" + track.id];
+          h += '<p style="margin:8px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">خمس عبارات النهاردة (' + todayKey() + ') — اسمع وردّد وعلّم كل واحدة، خمس دقايق وخلاص.' + (doneToday ? " خلصته النهاردة ✅" : "") + "</p><ol style=\"list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px\">";
+          items.forEach(function (it, i) {
+            h += '<li class="card"><p style="margin:0;font-size:13px;color:var(--dim)">' + (i + 1) + " من ٥ · " + esc(it.lesson.titleAr) + '</p><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div style="min-width:0">' +
+              '<p dir="ltr" style="margin:4px 0 0;text-align:left;font-size:20px;font-weight:800">' + esc(it.card.target) + '</p>' +
+              '<p style="margin:2px 0 0;font-size:14px;color:var(--dim)">النطق التقريبي: ' + esc(it.card.pron) + " · " + esc(it.card.meaning) + "</p></div>" +
+              listenHTML(track.id, it.card.target, it.card.audioNo, it.card.target) + "</div></li>";
+          });
+          h += "</ol>" + (doneToday ? "" : '<button type="button" class="btn-main" data-extra-daily-done="1" style="margin-top:16px;background:' + color + '">خلصت تحدي النهاردة ✓</button>');
+        } else if (mode === "cert") {
+          var done = doneCount(track.id), total = track.lessons.length, known = knownCount(track.id), cards = totalCards(track.id);
+          var streak = dailyStreak(track);
+          h += '<section class="card" style="margin-top:16px;text-align:center;padding:28px 20px">' +
+            '<p style="margin:0;font-size:40px">🏆</p>' +
+            '<h3 style="margin:8px 0 0;font-size:22px;font-weight:800">' + (done >= total ? "شهادة إتمام مسار " + track.nameAr : "ملخص إنجاز " + track.nameAr) + "</h3>" +
+            '<p style="margin:10px 0 0;font-size:15px;line-height:2">أنهيت ' + done + " من " + total + " دروس · عارف " + known + " من " + cards + " بطاقة<br>أيام تحدي يومي متتالية: " + streak + "<br>التاريخ: " + todayKey() + "</p>" +
+            (done >= total ? '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">مبروك! خلصت المسار كله — شارك الشهادة أو اطبعها.</p>' : '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">الشهادة الكاملة تفتح بإنهاء كل الدروس، وملخصك الحالي قابل للمشاركة والطباعة برضه.</p>') +
+            '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center">' +
+            '<button type="button" class="tool-btn" data-extra-cert-share="1">📤 شارك الإنجاز</button>' +
+            '<button type="button" class="tool-btn" data-extra-cert-print="1">🖨️ اطبع الشهادة</button></div></section>';
+        }
+        return h;
+      }
+      function dailyItems(track) {
+        var pool = allCards(track);
+        var seed = 0, k = todayKey() + track.id;
+        for (var i = 0; i < k.length; i++) seed = (seed * 31 + k.charCodeAt(i)) >>> 0;
+        var out = [], used = {};
+        while (out.length < Math.min(5, pool.length)) {
+          seed = (seed * 1103515245 + 12345) >>> 0;
+          var idx = seed % pool.length;
+          if (used[idx]) continue;
+          used[idx] = true; out.push(pool[idx]);
+        }
+        return out;
+      }
+      function dailyStreak(track) {
+        ensureProgressExtra();
+        var n = 0, d = new Date();
+        function key(dt) { return dt.getFullYear() + "-" + ("0" + (dt.getMonth() + 1)).slice(-2) + "-" + ("0" + dt.getDate()).slice(-2); }
+        if (!progress.daily[key(d) + ":" + track.id]) d.setDate(d.getDate() - 1);
+        while (progress.daily[key(d) + ":" + track.id]) { n++; d.setDate(d.getDate() - 1); }
+        return n;
+      }
+      function certText(track) {
+        return "🏆 إنجازي في تعلم " + track.nameAr + ": أنهيت " + doneCount(track.id) + " من " + track.lessons.length +
+          " دروس، وعارف " + knownCount(track.id) + " من " + totalCards(track.id) + " بطاقة. جرّب التطبيق: https://ahmedshafik5050.github.io/spanish-somali-app/";
+      }
+      function handleExtraClick(closest) {
+        var open = closest("[data-extra-open]");
+        if (open) { navigate({ name: "extra", track: view.track, mode: open.getAttribute("data-extra-open") }); return true; }
+        var play = closest("[data-extra-play-dlg]");
+        if (play) {
+          var pp = play.getAttribute("data-extra-play-dlg").split(":");
+          speakDialogue(view.track, EXTRA[view.track].dialogues[parseInt(pp[0], 10)], parseFloat(pp[1]));
+          return true;
+        }
+        if (closest("[data-extra-srs-reveal]")) { extraState.srsRevealed = true; render(false); return true; }
+        var grade = closest("[data-extra-srs-grade]");
+        if (grade && extraState && extraState.srsQueue) {
+          ensureProgressExtra();
+          var x = extraState.srsQueue[extraState.srsIdx];
+          var key = view.track + ":" + x.card.id;
+          var prev = progress.srs[key] || { box: 0 };
+          var intervals = [1, 3, 7, 14, 30];
+          var box = grade.getAttribute("data-extra-srs-grade") === "1" ? Math.min(prev.box + 1, intervals.length) : 0;
+          var due = new Date(); due.setDate(due.getDate() + (box === 0 ? 1 : intervals[box - 1]));
+          progress.srs[key] = { box: box, due: due.getFullYear() + "-" + ("0" + (due.getMonth() + 1)).slice(-2) + "-" + ("0" + due.getDate()).slice(-2) };
+          if (box > 0) progress.known[key] = true;
+          saveProgress();
+          extraState.srsIdx++; extraState.srsDone++; extraState.srsRevealed = false;
+          render(false); return true;
+        }
+        if (closest("[data-extra-write-check]") || closest("[data-extra-write-show]")) {
+          var w = extraState.writePool[extraState.writeIdx];
+          var input = document.getElementById("extra-write-input");
+          if (closest("[data-extra-write-show]")) {
+            extraState.writeResult = 'الإجابة: <strong dir="ltr">' + esc(w.target) + "</strong>";
+          } else {
+            var val = input ? input.value : "";
+            var ok = normalizeSpeech(val, view.track) === normalizeSpeech(w.target, view.track) && val.trim().length > 0;
+            extraState.writeResult = ok ? "صح ✅ أحسنت!" : 'قريب! راجع الإجابة: <strong dir="ltr">' + esc(w.target) + "</strong>";
+            if (input) extraState.writeValue = val;
+          }
+          render(false);
+          var inp2 = document.getElementById("extra-write-input");
+          if (inp2 && extraState.writeValue) inp2.value = extraState.writeValue;
+          return true;
+        }
+        if (closest("[data-extra-write-next]")) { extraState.writeIdx++; extraState.writeResult = null; extraState.writeValue = ""; render(true); return true; }
+        if (closest("[data-extra-daily-done]")) {
+          ensureProgressExtra();
+          progress.daily[todayKey() + ":" + view.track] = true;
+          dailyItems(trackById(view.track)).forEach(function (it) { progress.known[view.track + ":" + it.card.id] = true; });
+          saveProgress(); showToast("برافو! خلصت تحدي النهاردة ✅"); render(false); return true;
+        }
+        if (closest("[data-extra-cert-share]")) {
+          var txt = certText(trackById(view.track));
+          if (navigator.share) navigator.share({ text: txt }).catch(function () {});
+          else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { showToast("اتنسخ ملخص الإنجاز، الصقه وشاركه."); });
+          else showToast(txt);
+          return true;
+        }
+        if (closest("[data-extra-cert-print]")) {
+          var track = trackById(view.track);
+          var w2 = window.open("", "_blank");
+          if (w2) {
+            w2.document.write("<html dir='rtl' lang='ar'><head><meta charset='utf-8'><title>شهادة إنجاز</title></head><body style='font-family:sans-serif;text-align:center;padding:60px'><h1>🏆 شهادة إنجاز</h1><p style='font-size:20px;line-height:2'>" + esc(certText(track)) + "</p><p>" + todayKey() + "</p></body></html>");
+            w2.document.close(); w2.focus(); w2.print();
+          } else showToast("المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة وجرّب تاني.");
+          return true;
+        }
+        return false;
+      }
+
       /* ================= render + events ================= */
       function render(scroll) {
         listenRegistry = [];
@@ -1480,6 +1879,7 @@
         else if (view.name === "listening") html = listeningHTML();
         else if (view.name === "topicquiz") html = topicQuizHTML(trackById(view.track));
         else if (view.name === "exercises") html = exercisesHTML();
+        else if (view.name === "extra") html = extraHTML();
         else if (view.name === "track") html = trackHTML(trackById(view.track));
         else {
           var t = trackById(view.track);
@@ -1495,6 +1895,7 @@
       app.addEventListener("click", function (e) {
         var el = e.target;
         function closest(sel) { return el.closest ? el.closest(sel) : null; }
+        if (handleExtraClick(closest)) return;
         var listen = closest("[data-listen]");
         if (listen) { startPlay(parseInt(listen.getAttribute("data-listen"), 10), listen.getAttribute("data-mode")); return; }
         var openTrack = closest("[data-open-track]");
@@ -1753,7 +2154,16 @@
                 cleanSettings.reminderTime = data.settings.reminderTime;
               }
             }
-            var incoming = { lessons: cleanLessons, known: cleanKnown, activities: cleanActivities,
+            var cleanSrs = {}, cleanDaily = {};
+            if (p.srs != null) { if (!isObj(p.srs)) throw new Error("bad srs");
+              Object.keys(p.srs).forEach(function (k) { var v = p.srs[k];
+                if (!validCards[k] || !isObj(v) || !/^\d{4}-\d{2}-\d{2}$/.test(v.due || "")) throw new Error("bad srs entry");
+                cleanSrs[k] = { box: Math.max(0, Math.min(5, Number(v.box) || 0)), due: v.due }; }); }
+            if (p.daily != null) { if (!isObj(p.daily)) throw new Error("bad daily");
+              Object.keys(p.daily).forEach(function (k) {
+                if (!/^\d{4}-\d{2}-\d{2}:(es|so)$/.test(k) || p.daily[k] !== true) throw new Error("bad daily entry");
+                cleanDaily[k] = true; }); }
+            var incoming = { lessons: cleanLessons, known: cleanKnown, activities: cleanActivities, srs: cleanSrs, daily: cleanDaily,
                              updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : null };
             var summary = "الملف فيه " + Object.keys(cleanLessons).length + " درس منتهي و" + Object.keys(cleanKnown).length + " بطاقة معروفة.";
             var replace = window.confirm(summary + "\n\nموافق = استبدال تقدمك الحالي بالملف.\nإلغاء = اختيار الدمج أو الإلغاء الكامل.");
@@ -1761,13 +2171,16 @@
             if (replace) {
               finalProgress = incoming;
             } else if (window.confirm("تدمج الملف مع تقدمك الحالي وتاخد الأفضل من كل واحد؟\nموافق = دمج، إلغاء = ما تعملش حاجة.")) {
-              finalProgress = { lessons: {}, known: {}, activities: {}, updatedAt: null };
+              finalProgress = { lessons: {}, known: {}, activities: {}, srs: {}, daily: {}, updatedAt: null };
               [progress, incoming].forEach(function (src) {
                 Object.keys(src.lessons || {}).forEach(function (k) {
                   var cur = finalProgress.lessons[k], v = src.lessons[k];
                   if (!cur || (v.score != null && (cur.score == null || v.score > cur.score))) finalProgress.lessons[k] = v;
                 });
                 Object.keys(src.known || {}).forEach(function (k) { finalProgress.known[k] = true; });
+                Object.keys(src.srs || {}).forEach(function (k) { var curS = finalProgress.srs[k], vS = src.srs[k];
+                  if (!curS || (vS.box || 0) > (curS.box || 0)) finalProgress.srs[k] = vS; });
+                Object.keys(src.daily || {}).forEach(function (k) { finalProgress.daily[k] = true; });
                 Object.keys(src.activities || {}).forEach(function (k) {
                   var curA = finalProgress.activities[k], vA = src.activities[k];
                   if (!curA || (vA.best != null && (curA.best == null || vA.best > curA.best))) finalProgress.activities[k] = vA;
