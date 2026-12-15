@@ -276,6 +276,7 @@ test('update notice: shows with button, dismiss hides notice only, no repeat sam
   assert.equal(a.els['update-app-btn'].hidden, false);
   assert.equal(a.els['install-app-btn'].hidden, true);
   assert.match(a.els['update-notice-text'].textContent, /تحديث جديد/);
+  assert.match(a.els['update-notice-text'].textContent, /v99/, 'notice names the new version');
   // dismiss
   a.els['update-notice-close'].handlers.click.forEach(fn => fn());
   assert.equal(a.els['update-notice'].hidden, true);
@@ -310,7 +311,11 @@ test('share link, honest audio notes and update-check caching', () => {
   assert.match(sw, /update-check/);
   const a = loadApp();
   assert.match(a.run('TRACKS[0].audioNote'), /غير موثقين/);
+  assert.match(a.run('TRACKS[0].audioNote'), /مولّد بالذكاء الاصطناعي/);
   assert.match(a.run('TRACKS[1].audioNote'), /CC-BY-NC 4\.0/);
+  assert.match(a.run('TRACKS[1].audioNote'), /71-90/);
+  assert.doesNotMatch(html, /real recordings/i);
+  assert.doesNotMatch(html, /تسجيلات حقيقية|التسجيل الحقيقي/);
   assert.match(a.run('TRACKS[1].audioNote'), /غير مراجع من ناطق أصلي/);
   const sources = fs.readFileSync(path.join(root, 'AUDIO-SOURCES.md'), 'utf8');
   assert.match(sources, /so-071/);
@@ -327,8 +332,10 @@ test('boot cannot hang on splash: i18n changed-only, fonts non-blocking, SW cach
   assert.match(html, /rel="stylesheet" media="print" onload="this\.media='all'"/);
   // SW: cross-origin bypassed, navigation cache-first, update check network.
   assert.match(sw, /if \(url\.origin !== self\.location\.origin\) return;/);
-  assert.match(sw, /caches\.match\(event\.request, \{ ignoreSearch: true \}\)\.then\(\(hit\)/);
-  assert.match(sw, /return hit \|\| network;/);
+  assert.match(sw, /caches\.match\(event\.request, \{ ignoreSearch: true \}\)/);
+  assert.match(sw, /hit \|\| network\.then/);
+  // Background revalidation is registered synchronously.
+  assert.ok(sw.indexOf('event.waitUntil(network);') < sw.indexOf('event.respondWith(\n    caches.match'), 'waitUntil before respondWith');
   assert.match(sw, /endsWith\('\/sw\.js'\)/);
   // Boot placeholder + recovery that preserves progress/audio.
   assert.match(html, /id="boot-placeholder"/);
@@ -412,7 +419,8 @@ test('update loop regression: new SW installs fresh shell, never poisoned by old
   assert.equal(pageVer, swVer);
   // Install must bypass old cache-first handler + HTTP cache.
   assert.doesNotMatch(sw, /cache\.add\(/);
-  assert.match(sw, /update-check=' \+ APP_CACHE/);
+  assert.match(sw, /update-check=' \+ APP_CACHE \+ '-' \+ stamp/);
+  assert.match(sw, /const stamp = Date\.now\(\);/);
   assert.match(sw, /cache: 'no-store'/);
   // Update click fetches fresh shell with the bypass marker and writes it
   // into app-shell caches only (audio/settings/progress untouched).
@@ -422,6 +430,7 @@ test('update loop regression: new SW installs fresh shell, never poisoned by old
   const headers = fs.readFileSync(path.join(root, '_headers'), 'utf8');
   assert.match(headers, /\/sw\.js\n {2}Cache-Control: no-cache/);
   assert.match(headers, /\/index\.html\n {2}Cache-Control: no-cache/);
+  assert.match(headers, /\/manifest\.webmanifest\n {2}Cache-Control: no-cache/);
 
   // Functional: run sw.js install with a poisoned old cache. The network
   // serves the fresh shell only to update-check requests; plain requests
@@ -469,4 +478,292 @@ test('update loop regression: new SW installs fresh shell, never poisoned by old
   await activateDone;
   assert.equal(stores.has('es-so-app-v18'), false);
   assert.equal(stores.get('es-so-audio-v1').get('a'), 'audio');
+});
+
+test('PWA manifest/icons/persist and dark-mode on-color contrast', () => {
+  const man = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(man.id, './');
+  assert.ok(man.icons.some(i => i.src === 'icon-192.png' && i.purpose === 'any' && i.type === 'image/png'));
+  assert.ok(man.icons.some(i => i.src === 'icon-512.png' && i.purpose === 'any' && i.type === 'image/png'));
+  assert.ok(man.icons.some(i => i.src === 'icon.svg'), 'SVG icon kept');
+  for (const f of ['icon-180.png', 'icon-192.png', 'icon-512.png']) {
+    assert.ok(fs.existsSync(path.join(root, f)), f + ' exists locally');
+  }
+  assert.match(html, /rel="apple-touch-icon" sizes="180x180" href="icon-180\.png"/);
+  assert.match(html, /navigator\.storage\.persist\(\)/);
+  // White text only on light-mode colors; dark mode uses dark text.
+  assert.match(html, /--on-color: #ffffff;/);
+  assert.match(html, /--on-color: #171310;/);
+  assert.doesNotMatch(html, /fg = "#fff"|fg = '#fff'/);
+  assert.match(html, /\.btn-main \{[^}]*color: var\(--on-color\)/s);
+  assert.match(html, /\.listen \.spk \{[^}]*color: var\(--on-color\)/s);
+  assert.match(html, /\.lesson-num \{[^}]*color: var\(--on-color\)/s);
+});
+
+test('SW install is atomic: shell failure rejects, optional failure does not', async () => {
+  async function runInstall(failUrl) {
+    const stores = new Map();
+    const handlers = {};
+    let skipped = false;
+    const selfMock = { addEventListener: (t, fn) => { handlers[t] = fn; },
+      skipWaiting: async () => { skipped = true; }, clients: { claim: async () => {} },
+      registration: { scope: 'https://kalamna-app.pages.dev/' },
+      location: { origin: 'https://kalamna-app.pages.dev' } };
+    const cachesMock = { open: async name => {
+        if (!stores.has(name)) stores.set(name, new Map());
+        const m = stores.get(name);
+        return { put: async (u, r) => m.set(String(u), await r.text()),
+                 keys: async () => [...m.keys()].map(url => ({ url })),
+                 delete: async u => m.delete(String(u)) };
+      }, keys: async () => [...stores.keys()], delete: async n => stores.delete(n),
+      match: async () => undefined };
+    const fetchMock = async url => {
+      const u = String(url);
+      assert.match(u, /update-check=es-so-app-v20-\d+/, 'timestamped marker');
+      if (u.startsWith(failUrl)) return { ok: false, status: 500, text: async () => 'err', clone() { return this; } };
+      return { ok: true, text: async () => 'FRESH', clone() { return this; } };
+    };
+    const ctx = vm.createContext({ self: selfMock, caches: cachesMock, fetch: fetchMock, URL, Response, console, setTimeout, Date });
+    vm.runInContext(sw, ctx);
+    let done; handlers.install({ waitUntil: p => { done = p; } });
+    let err = null;
+    try { await done; } catch (e) { err = e; }
+    return { err, skipped, stores };
+  }
+  const shellFail = await runInstall('./index.html?');
+  assert.ok(shellFail.err, 'install rejects when index.html fails');
+  assert.equal(shellFail.skipped, false, 'no skipWaiting on failed install');
+  const rootFail = await runInstall('./?');
+  assert.ok(rootFail.err, 'install rejects when ./ fails');
+  assert.equal(rootFail.skipped, false);
+  const optFail = await runInstall('./icon.svg?');
+  assert.equal(optFail.err, null, 'optional asset failure is tolerated');
+  assert.equal(optFail.skipped, true);
+});
+
+test('update flow: numeric compare, waiting worker offline, stale shell refused', async () => {
+  // Older server version is not an update; newer shows with its number.
+  let swText = "const APP_CACHE = 'es-so-app-v9';";
+  const a = loadApp({ fetch: async url => ({ ok: true, text: async () => swText, json: async () => ({}) }) });
+  await a.run('checkForAppUpdate()');
+  assert.equal(a.els['update-app-btn'].hidden, true, 'v9 is not newer than v20');
+  swText = "const APP_CACHE = 'es-so-app-v21';";
+  await a.run('checkForAppUpdate()');
+  assert.equal(a.els['update-app-btn'].hidden, false);
+  assert.match(a.els['update-notice-text'].textContent, /v21/);
+  // Waiting worker: button stays even if the check then fails (offline).
+  const b = loadApp({ fetch: async () => { throw new Error('offline'); } });
+  b.run('swRegistration = { waiting: { postMessage() {} } };');
+  await b.run('checkForAppUpdate()');
+  assert.equal(b.els['update-app-btn'].hidden, false, 'waiting worker keeps button offline');
+  // Click with a waiting worker activates it without any network fetch.
+  let posted = null, fetches = 0;
+  const c = loadApp({ fetch: async () => { fetches++; throw new Error('offline'); } });
+  c.run('swRegistration = { waiting: { postMessage: m => { globalThis.__posted = m; } } };');
+  c.els['update-app-btn'].textContent = '🔄 حدّث التطبيق';
+  c.els['update-app-btn'].handlers.click.forEach(fn => fn.call(c.els['update-app-btn']));
+  assert.equal(c.run('globalThis.__posted && globalThis.__posted.type'), 'SKIP_WAITING');
+  assert.equal(fetches, 0, 'no network fetch when a worker is waiting');
+  // Stale (not newer) fresh shell: refused, nothing written, button restored.
+  const d = loadApp();
+  d.els['update-app-btn'].textContent = '🔄 حدّث التطبيق';
+  d.els['update-app-btn'].handlers.click.forEach(fn => fn.call(d.els['update-app-btn']));
+  await tick(); await tick();
+  assert.equal(d.els['update-app-btn'].disabled, false);
+  assert.equal(d.els['update-app-btn'].textContent, '🔄 حدّث التطبيق');
+  assert.equal(d.cacheStore.size, 0, 'stale shell was not written to any cache');
+});
+
+test('history: extra screens restore, unknown mode rejected', () => {
+  const a = loadApp();
+  for (const mode of ['dialogues', 'srs', 'writing', 'daily', 'cert']) {
+    const e = a.run(`parseHistoryEntry({ view: { name: "extra", track: "so", mode: "${mode}" }, depth: 2 })`);
+    assert.equal(e.view.name, 'extra'); assert.equal(e.view.mode, mode); assert.equal(e.depth, 2);
+  }
+  assert.equal(a.run('parseHistoryEntry({ view: { name: "extra", track: "so", mode: "nope" }, depth: 1 })'), null);
+  assert.equal(a.run('parseHistoryEntry({ view: { name: "extra", track: "xx", mode: "srs" }, depth: 1 })'), null);
+});
+
+test('daily choice survives language switch; legacy meaning text migrates', () => {
+  const a = loadApp();
+  a.run('view={name:"extra",track:"so",mode:"daily"}; initExtra("so","daily"); render(false);');
+  const item = a.run('dailyItems(trackById("so"))[0]');
+  const opts = a.run('dailyOptionsFor(trackById("so"), dailyItems(trackById("so"))[0])');
+  const rightIdx = opts.indexOf(item.card.meaning);
+  a.click({ '[data-extra-daily-answer]': a.btn({ 'data-extra-daily-answer': `${item.card.id}:${rightIdx}` }) });
+  assert.equal(a.run(`progress.dailyChoices[todayKey()+":so"]["${item.card.id}"]`), 'correct');
+  a.run('setUILang("en"); view={name:"extra",track:"so",mode:"daily"}; render(false);');
+  assert.match(a.app.innerHTML, /Correct ✅/, 'still correct in English');
+  assert.doesNotMatch(a.app.innerHTML, /Not that one/);
+  // Legacy: stored Arabic meaning text migrates to the stable key.
+  const b = loadApp();
+  const it2 = b.run('dailyItems(trackById("es"))[0]');
+  b.run(`progress.dailyProgress[todayKey()+":es"]=["${it2.card.id}"];
+         progress.dailyChoices[todayKey()+":es"]={"${it2.card.id}": ${JSON.stringify(it2.card.meaning)}};
+         view={name:"extra",track:"es",mode:"daily"}; initExtra("es","daily"); render(false);`);
+  assert.equal(b.run(`progress.dailyChoices[todayKey()+":es"]["${it2.card.id}"]`), 'correct');
+});
+
+test('stored progress/settings are sanitized; knownCount counts true only; score escaped', () => {
+  const bad = {
+    lessons: { 'es:es-1': { score: '<img src=x onerror=alert(1)>', total: 5 }, 'es:es-2': { score: 3, total: 5 } },
+    known: { 'es:es-1-1': true, 'es:es-1-2': 'yes', 'es:es-1-3': 1 },
+    activities: { 'listening:es': { best: '<b>9</b>', total: 10, attempts: 'x' } },
+    srs: { 'es:es-1-1': { box: 'high', due: '2026-01-01' }, 'es:es-1-2': { box: 3, due: '2026-01-01' } },
+    daily: { '2026-01-01:es': true, '2026-01-02:es': 'yes' },
+    dailyProgress: 'nope', dailyChoices: [1, 2],
+    writing: { es: { attempts: 'many', correct: 99 }, so: 'nope' }
+  };
+  const a = loadApp({ seed: { 'lang-progress-v2': JSON.stringify(bad),
+    'lang-settings-v1': JSON.stringify({ uiLang: 'fr', reminderEnabled: 'yes', reminderTime: '<script>' }) } });
+  assert.equal(a.run('progress.lessons["es:es-1"].score'), null);
+  assert.equal(a.run('progress.lessons["es:es-2"].score'), 3, 'valid progress kept');
+  assert.equal(a.run('knownCount("es")'), 1);
+  assert.equal(a.run('progress.srs["es:es-1-1"]'), undefined, 'non-numeric srs box dropped');
+  assert.equal(a.run('progress.srs["es:es-1-2"].box'), 3);
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(progress.dailyProgress)')), {});
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(progress.dailyChoices)')), {});
+  assert.equal(a.run('progress.writing.es.attempts'), 0);
+  assert.equal(a.run('progress.writing.so'), undefined);
+  assert.equal(a.run('progress.activities["listening:es"].best'), null);
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(loadSettings())')), {});
+  const b = loadApp({ seed: { 'lang-settings-v1': '"just a string"' } });
+  assert.deepEqual(JSON.parse(b.run('JSON.stringify(loadSettings())')), {});
+  // Even unsanitized in-memory values are escaped at insertion.
+  a.run('progress.lessons["es:es-1"]={score:"<img src=x>",total:"<b>5</b>"}; lessonsOpen.es=true;');
+  const out = a.run('trackHTML(trackById("es"))');
+  assert.doesNotMatch(out, /<img src=x>/);
+  assert.match(out, /&lt;img src=x&gt;/);
+});
+
+test('reset track clears lessons, known, SRS, daily/streak, writing and activities', () => {
+  const a = loadApp();
+  a.run(`progress.lessons={"es:es-1":{score:5,total:5},"so:so-1":{score:5,total:5}};
+    progress.known={"es:es-1-1":true,"so:so-1-1":true};
+    progress.srs={"es:es-1-1":{box:2,due:"2026-01-01"},"so:so-1-1":{box:2,due:"2026-01-01"}};
+    progress.daily={"2026-01-01:es":true,"2026-01-01:so":true};
+    progress.dailyProgress={"2026-01-01:es":["es-1-1"],"2026-01-01:so":["so-1-1"]};
+    progress.dailyChoices={"2026-01-01:es":{"es-1-1":"correct"},"2026-01-01:so":{"so-1-1":"correct"}};
+    progress.writing={es:{attempts:3,correct:2},so:{attempts:3,correct:2}};
+    progress.activities={"listening:es":{best:9,total:10,attempts:1},"exercises:so":{best:9,total:10,attempts:1}};
+    view={name:"track",track:"es"}; render(false);`);
+  a.click({ '[data-reset-yes]': a.btn({ 'data-reset-yes': '1' }) });
+  const left = JSON.parse(a.run('JSON.stringify(progress)'));
+  assert.deepEqual(Object.keys(left.lessons), ['so:so-1']);
+  assert.deepEqual(Object.keys(left.known), ['so:so-1-1']);
+  assert.deepEqual(Object.keys(left.srs), ['so:so-1-1']);
+  assert.deepEqual(Object.keys(left.daily), ['2026-01-01:so']);
+  assert.deepEqual(Object.keys(left.dailyProgress), ['2026-01-01:so']);
+  assert.deepEqual(Object.keys(left.dailyChoices), ['2026-01-01:so']);
+  assert.deepEqual(Object.keys(left.writing), ['so']);
+  assert.deepEqual(Object.keys(left.activities), ['exercises:so']);
+});
+
+test('SRS batch end shows remaining due count and next-batch button', () => {
+  const a = loadApp();
+  a.run('view={name:"extra",track:"es",mode:"srs"}; initExtra("es","srs");');
+  // Grade the whole first batch of 20 into the future.
+  a.run(`extraState.srsQueue.forEach(x=>{progress.srs["es:"+x.card.id]={box:1,due:"2999-01-01"};});
+         extraState.srsIdx=extraState.srsQueue.length; extraState.srsDone=20; render(false);`);
+  assert.match(a.app.innerHTML, /لسه عندك 90 بطاقة مستحقة/);
+  assert.match(a.app.innerHTML, /كمّل الدفعة اللي بعدها/);
+  assert.doesNotMatch(a.app.innerHTML, /خلصت مراجعة النهاردة/);
+});
+
+test('certificate wording only on full completion', () => {
+  const a = loadApp();
+  assert.match(a.run('certText(trackById("es"))'), /ملخص إنجاز/);
+  assert.doesNotMatch(a.run('certText(trackById("es"))'), /شهادة إتمام/);
+  a.run('TRACKS[0].lessons.forEach(l=>{progress.lessons["es:"+l.id]={score:5,total:5};});');
+  assert.match(a.run('certText(trackById("es"))'), /شهادة إتمام دورة/);
+  a.run('setUILang("en")');
+  assert.match(a.run('certText(trackById("so"))'), /achievement summary/);
+  assert.doesNotMatch(a.run('certText(trackById("so"))'), /completion certificate/);
+  assert.match(html, /certComplete \? "Course completion certificate" : "Achievement summary"/);
+});
+
+test('grammar options are shuffled with recomputed answer position', () => {
+  const a = loadApp();
+  const positions = new Set();
+  for (let trial = 0; trial < 40; trial++) {
+    a.run('view={name:"extra",track:"es",mode:"dialogues"}; initExtra("es","dialogues");');
+    const q = a.run('EXTRA.es.grammarQuiz[0]');
+    const order = a.run('grammarOrderFor("es",0)');
+    assert.deepEqual([...order].sort(), [0, 1, 2].slice(0, q.options.length).sort());
+    positions.add(order.indexOf(q.answer));
+  }
+  assert.ok(positions.size > 1, 'answer position varies: ' + [...positions]);
+  // Clicking the shuffled correct position scores.
+  a.run('view={name:"extra",track:"es",mode:"dialogues"}; initExtra("es","dialogues"); render(false);');
+  const pos = a.run('grammarOrderFor("es",0).indexOf(EXTRA.es.grammarQuiz[0].answer)');
+  a.click({ '[data-extra-grammar-answer]': a.btn({ 'data-extra-grammar-answer': String(pos) }) });
+  assert.equal(a.run('extraState.grammarScore'), 1);
+});
+
+test('listening result records activity exactly once', () => {
+  const a = loadApp();
+  a.run('view={name:"listening",track:"so"}; initListening("so"); listening.idx=listening.questions.length; listening.score=7; render(false); render(false);');
+  assert.equal(a.run('progress.activities["listening:so"].attempts'), 1);
+  assert.equal(a.run('progress.activities["listening:so"].best'), 7);
+});
+
+test('sentence exercises keep Spanish accents; writing Enter and empty check', () => {
+  assert.match(html, /normalizeSpeech\(eq3\.shuffled\[pos\]\.w, exercises\.track\)/);
+  assert.match(html, /normalizeSpeech\(w, track\.id\) !== normalizeSpeech\(answer, track\.id\)/);
+  const a = loadApp();
+  assert.notEqual(a.run('normalizeSpeech("sí","es")'), a.run('normalizeSpeech("si","es")'));
+  a.run('view={name:"extra",track:"es",mode:"writing"}; initExtra("es","writing"); render(false);');
+  // Empty check: no attempt, item not locked.
+  a.run('document.getElementById("extra-write-input").value = "   ";');
+  a.click({ '[data-extra-write-check]': a.btn({ 'data-extra-write-check': '1' }) });
+  assert.equal(a.run('(progress.writing.es||{}).attempts || 0'), 0);
+  assert.match(a.app.innerHTML, /الفاضي مش بيتحسب/);
+  // Enter in the input = check.
+  a.run('document.getElementById("extra-write-input").value = extraState.writePool[0].target;');
+  const keyHandlers = a.app.handlers.keydown || [];
+  assert.ok(keyHandlers.length >= 1, 'keydown handler registered');
+  keyHandlers.forEach(fn => fn({ key: 'Enter', target: { id: 'extra-write-input' }, preventDefault() {} }));
+  assert.equal(a.run('progress.writing.es.attempts'), 1);
+  assert.equal(a.run('progress.writing.es.correct'), 1);
+});
+
+test('findVoiceFor matches primary subtag only (sot-ZA is not Somali)', () => {
+  const a = loadApp();
+  a.run('window.speechSynthesis.getVoices = () => [{lang:"sot-ZA"},{lang:"so-SO"},{lang:"es_ES"}];');
+  assert.equal(a.run('findVoiceFor("so").lang'), 'so-SO');
+  assert.equal(a.run('findVoiceFor("es").lang'), 'es_ES');
+  a.run('window.speechSynthesis.getVoices = () => [{lang:"sot-ZA"}];');
+  assert.equal(a.run('findVoiceFor("so")'), undefined);
+});
+
+test('respellSpanish keeps j/g(e,i) and breaks reunión diphthong', () => {
+  const a = loadApp();
+  for (const [word, expected] of [['hijo','ee-hoh'],['trabajo','trah-bah-hoh'],['viaje','byah-heh'],
+                                  ['rojo','roh-hoh'],['tarjeta','tahr-heh-tah'],['gente','hehn-teh'],
+                                  ['reunión','reh-oo-nyohn'],['hola','oh-lah']]) {
+    assert.equal(a.run(`respellSpanish(${JSON.stringify(word)})`), expected, word);
+  }
+});
+
+test('English leaks fixed; generated badge; audio counter range; share restore', () => {
+  const a = loadApp();
+  a.run('setUILang("en"); view={name:"home"}; render(false);');
+  assert.match(a.app.innerHTML, /Daily reminder is off/);
+  assert.doesNotMatch(a.app.innerHTML, /التذكير اليومي مش مفعّل/);
+  a.run('view={name:"listening",track:"so"}; initListening("so"); listening.chosen=0; render(false);');
+  assert.match(a.app.innerHTML, /The word was/);
+  assert.doesNotMatch(a.app.innerHTML, /الكلمة كانت/);
+  a.run('view={name:"extra",track:"es",mode:"dialogues"}; initExtra("es","dialogues"); extraState.roleChoice=0; render(false);');
+  assert.match(a.app.innerHTML, /Approximate pronunciation:/);
+  assert.doesNotMatch(a.app.innerHTML, /· النطق التقريبي:/);
+  assert.match(a.app.innerHTML, /Browser-generated voice/, 'generated dialogue badge in English');
+  const b = loadApp();
+  b.run('view={name:"extra",track:"es",mode:"dialogues"}; initExtra("es","dialogues"); render(false);');
+  assert.match(b.app.innerHTML, /صوت متصفح مولّد/, 'generated dialogue badge in Arabic');
+  assert.match(html, /num >= 1 && num <= 110/);
+  assert.match(html, /num >= 1 && num <= 130/);
+  assert.match(html, /من 240 صوتًا/);
+  assert.match(html, /shareBtn\.textContent = UI_LANG === "en" \? "🔗 Share link" : "🔗 مشاركة الرابط";/);
+  assert.match(html, /btn\.textContent = enUI \? 'Updating…' : 'جاري التحديث…';/);
+  assert.match(html, /enHelp[\s\S]{0,200}To install: tap the Chrome menu/);
 });

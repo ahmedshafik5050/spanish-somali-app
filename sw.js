@@ -1,27 +1,34 @@
-const APP_CACHE = 'es-so-app-v19';
+const APP_CACHE = 'es-so-app-v20';
 const AUDIO_CACHE = 'es-so-audio-v1';
 const SETTINGS_CACHE = 'es-so-settings-v1';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
+  // Atomic shell install: './' and './index.html' MUST land fresh, or
+  // the whole install fails (no skipWaiting, old worker + old cache
+  // keep serving untouched). Optional assets stay best-effort.
+  const stamp = Date.now();
   event.waitUntil(
     caches.open(APP_CACHE)
-      .then((cache) => Promise.all(CORE.map((u) =>
+      .then((cache) => Promise.all(CORE.map((u) => {
+        const required = u === './' || u === './index.html';
         // Never cache-add the shell here: that request passes through
         // the OLD worker's cache-first fetch handler (and the HTTP
         // cache), so the new cache gets poisoned with the old
         // index.html. The stale page then keeps detecting a newer
         // sw.js on the server and re-shows the update button forever.
-        // The update-check marker makes the old handler go straight to
-        // the network with no-store; store the fresh copy under the
-        // clean URL.
-        fetch(u + '?update-check=' + APP_CACHE, { cache: 'no-store' })
+        // The update-check marker (with a timestamp, so no CDN edge
+        // can answer from a stale copy of the marker URL) makes the
+        // old handler go straight to the network with no-store;
+        // store the fresh copy under the clean URL.
+        return fetch(u + '?update-check=' + APP_CACHE + '-' + stamp, { cache: 'no-store' })
           .then((response) => {
             if (response && response.ok) return cache.put(u, response);
+            if (required) throw new Error('shell install failed: ' + u);
             return undefined;
           })
-          .catch(() => {})
-      )))
+          .catch((err) => { if (required) throw err; return undefined; });
+      })))
       .then(() => self.skipWaiting())
   );
 });
@@ -76,27 +83,30 @@ self.addEventListener('fetch', (event) => {
   // The installed app must open instantly from cache even on a slow or
   // hanging network; network-first here left it stuck on the splash
   // screen waiting for a fetch that might never settle.
-  event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((hit) => {
-      // Revalidate against the network copy (no-cache), never a stale
-      // HTTP-cache copy, and refresh both shell keys so '/' and
-      // '/index.html' can never disagree about the app version.
-      const network = fetch(event.request.url, { cache: 'no-cache' })
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            const isShell = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
-            event.waitUntil(caches.open(APP_CACHE).then((cache) => Promise.all([
-              cache.put(event.request, copy.clone()).catch(() => {}),
-              isShell ? cache.put('./index.html', copy.clone()).catch(() => {}) : null,
-              isShell ? cache.put('./', copy).catch(() => {}) : null
-            ])).catch(() => {}));
-          }
-          return response;
-        })
-        .catch(() => hit || caches.match('./index.html'));
-      return hit || network;
+  // Revalidate against the network copy (no-cache), never a stale
+  // HTTP-cache copy, and refresh both shell keys so '/' and
+  // '/index.html' can never disagree about the app version.
+  // waitUntil is registered synchronously, before respondWith, so the
+  // browser cannot kill the worker before the background cache write
+  // lands (registering it inside a .then was too late).
+  const network = fetch(event.request.url, { cache: 'no-cache' })
+    .then((response) => {
+      if (response && response.ok) {
+        const copy = response.clone();
+        const isShell = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+        return caches.open(APP_CACHE).then((cache) => Promise.all([
+          cache.put(event.request, copy.clone()).catch(() => {}),
+          isShell ? cache.put('./index.html', copy.clone()).catch(() => {}) : null,
+          isShell ? cache.put('./', copy).catch(() => {}) : null
+        ])).catch(() => {}).then(() => response);
+      }
+      return response;
     })
+    .catch(() => null);
+  event.waitUntil(network);
+  event.respondWith(
+    caches.match(event.request, { ignoreSearch: true })
+      .then((hit) => hit || network.then((response) => response || caches.match('./index.html')))
   );
 });
 
