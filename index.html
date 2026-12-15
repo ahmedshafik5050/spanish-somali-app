@@ -180,8 +180,8 @@
         background: var(--surface); color: var(--text);
       }
       .share-install-bar button:active { transform: scale(.97); }
-      #install-app-btn { background: var(--so); border-color: var(--so); color: #fff; }
-      @media (prefers-color-scheme: dark) { #install-app-btn { color: #06231f; } }
+      #install-app-btn, #update-app-btn { background: var(--so); border-color: var(--so); color: #fff; }
+      @media (prefers-color-scheme: dark) { #install-app-btn, #update-app-btn { color: #06231f; } }
       .share-install-bar button[hidden] { display: none; }
       .app-brand { display:inline-flex; align-items:center; padding:.35rem .4rem; font-size:1.45rem; line-height:1; font-weight:900; color:var(--so); letter-spacing:0; }
       .installed-message, .install-help {
@@ -209,8 +209,8 @@
     <div class="share-install-bar" id="share-install-bar">
       <div class="app-brand" aria-label="اسم التطبيق: كلامنا">كلامنا</div>
       <button type="button" id="share-app-btn" aria-label="مشاركة رابط التطبيق">🔗 مشاركة الرابط</button>
-      <button type="button" id="install-app-btn" aria-label="تثبيت التطبيق">⬇️ تثبيت التطبيق</button>
       <button type="button" id="update-app-btn" aria-label="حدث التطبيق" hidden>🔄 حدّث التطبيق</button>
+      <button type="button" id="install-app-btn" aria-label="تثبيت التطبيق">⬇️ تثبيت التطبيق</button>
       <button type="button" id="ui-lang-btn" aria-label="Switch interface to English" lang="en">English</button>
     </div>
     <div class="installed-message" id="installed-message" role="status" aria-live="polite" hidden>
@@ -3034,9 +3034,24 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'es-so-app-v9';
-      function showUpdateButton() { if (updateBtn) updateBtn.hidden = false; }
-      function hideUpdateButton() { if (updateBtn) updateBtn.hidden = true; }
+      var APP_SW_CACHE = 'es-so-app-v10';
+      // The update button occupies the install button's slot: it appears
+      // there only when a genuinely newer version exists, and after the
+      // update + reload it hides again and the install button returns
+      // (unless the app is already installed / running standalone).
+      function installSlotBtn() { return document.getElementById('install-app-btn'); }
+      function appIsStandalone() {
+        return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+               window.navigator.standalone === true;
+      }
+      function showUpdateButton() {
+        if (updateBtn) updateBtn.hidden = false;
+        var ib = installSlotBtn(); if (ib) ib.hidden = true;
+      }
+      function hideUpdateButton() {
+        if (updateBtn) updateBtn.hidden = true;
+        var ib = installSlotBtn(); if (ib) ib.hidden = appIsStandalone();
+      }
       function checkForAppUpdate() {
         return fetch('./sw.js?update-check=' + Date.now(), { cache: 'no-store' })
           .then(function (r) { if (!r.ok) throw new Error('sw check ' + r.status); return r.text(); })
@@ -3080,7 +3095,7 @@
         btn.textContent = 'جاري التحديث…';
         function fail(msg) {
           btn.disabled = false;
-          btn.hidden = false;
+          showUpdateButton();
           btn.textContent = oldText;
           if (window.showToast) showToast(msg);
           else btn.textContent = 'تعذر التحديث — النسخة الحالية شغالة';
@@ -3127,7 +3142,8 @@
         // Clear the old permanent flag: uninstalling must not hide the button forever.
         try { localStorage.removeItem("spanish-somali-app-installed"); } catch (e) {}
         function refreshInstallVisibility() {
-          installBtn.hidden = isStandalone();
+          var upd = document.getElementById("update-app-btn");
+          installBtn.hidden = isStandalone() || !!(upd && !upd.hidden);
         }
         function showInstallHelp() {
           if (!installHelp || isStandalone()) return;
