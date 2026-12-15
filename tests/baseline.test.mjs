@@ -354,7 +354,20 @@ test('start-lessons section is first in each track, all lessons in order, before
     assert.equal(ids[0], first, id + ' starts with greetings lesson');
     assert.deepEqual(ids, [...ids].sort((x, y) => Number(x.split('-')[1]) - Number(y.split('-')[1])));
     assert.equal(new Set(ids).size, count);
+    // All lessons live as rows inside one card (same style as topic quiz),
+    // not as separate nested cards.
+    assert.match(out, /<section class="card lessons-card"[^>]*>[\s\S]*📚 ابدأ الدروس[\s\S]*<ol class="lesson-list">/);
+    assert.equal([...out.matchAll(/class="lesson-row"/g)].length, count, id + ' lesson rows in one card');
+    const cardStart = out.indexOf('class="card lessons-card"');
+    const cardEnd = out.indexOf('</section>', cardStart);
+    assert.ok(cardStart > -1 && cardEnd > sectionAt && cardEnd < quizAt, id + ' lessons card closes before topic quiz');
+    assert.ok(ids.every(lessonId => {
+      const at = out.indexOf(`data-open-lesson="${lessonId}"`);
+      return at > cardStart && at < cardEnd;
+    }), id + ' every lesson inside the lessons card');
   }
+  assert.match(html, /\.lesson-btn \{[^}]*background: transparent; border: 0;/s);
+  assert.doesNotMatch(html, /\.lesson-btn \{[^}]*box-shadow: 0 1px 3px/s);
   // English UI strings for the new section
   assert.match(html, /"📚 ابدأ الدروس": "📚 Start the lessons"/);
   assert.match(html, /Start \$1 lessons/);

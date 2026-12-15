@@ -1,4 +1,4 @@
-const APP_CACHE = 'es-so-app-v16';
+const APP_CACHE = 'es-so-app-v17';
 const AUDIO_CACHE = 'es-so-audio-v1';
 const SETTINGS_CACHE = 'es-so-settings-v1';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];

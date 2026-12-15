@@ -116,14 +116,21 @@
       .btn-main:disabled { opacity: .45; }
       .backlink { min-height: 44px; font-size: 14px; font-weight: 600; padding: 0 4px; }
 
-      /* lesson list */
+      /* lesson list: all lessons are rows inside one card, like the topic-quiz card */
+      .lesson-list { list-style: none; margin: 8px 0 0; padding: 0; }
+      .lesson-row { padding: 10px 0; border-bottom: 1px solid var(--border); }
+      .lesson-row:last-child { border-bottom: none; padding-bottom: 0; }
       .lesson-btn {
         display: flex; width: 100%; align-items: center; gap: 12px; text-align: start;
-        background: var(--surface); border: 1px solid var(--border); border-radius: 24px;
-        padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06);
-        transition: transform .1s ease;
+        background: transparent; border: 0; border-radius: 16px;
+        padding: 8px 4px; box-shadow: none;
+        transition: transform .1s ease, background .1s ease;
       }
-      .lesson-btn:active { transform: scale(.99); }
+      .lesson-btn:active { transform: scale(.99); background: var(--surface-alt); }
+      .lesson-download {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        margin-top: 6px; padding-inline-start: 60px;
+      }
       .lesson-num {
         width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px;
         display: flex; align-items: center; justify-content: center;
@@ -1612,21 +1619,21 @@
           pbarHTML((done / track.lessons.length) * 100, color) +
           '</div><p style="margin:0;font-size:14px;font-weight:600;color:var(--dim)">' + done + " من " + track.lessons.length + " دروس</p></div>";
         h +=
-          '<section class="card" aria-label="ابدأ دروس ' + esc(track.nameAr) + '" style="margin-top:20px">' +
+          '<section class="card lessons-card" aria-label="ابدأ دروس ' + esc(track.nameAr) + '" style="margin-top:20px">' +
           '<h3 style="margin:0;font-size:18px;font-weight:800">📚 ابدأ الدروس</h3>' +
           '<p style="margin:4px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">كل دروس ' + esc(track.nameAr) + ' بالترتيب من أول درس لآخر درس — دوس على أي درس وابدأ.</p>';
-        h += '<ol style="list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px">';
+        h += '<ol class="lesson-list">';
         track.lessons.forEach(function (lesson, i) {
           var p = progress.lessons[track.id + ":" + lesson.id];
           h +=
-            "<li>" +
+            '<li class="lesson-row">' +
             '<button type="button" class="lesson-btn" data-open-lesson="' + esc(lesson.id) + '" aria-label="افتح درس ' + esc(lesson.titleAr) + (p ? " (منتهي)" : "") + '">' +
             '<span class="lesson-num" style="background:' + (p ? "var(--good)" : color) + '">' + (p ? "✓" : i + 1) + "</span>" +
             '<span style="min-width:0;flex:1"><span style="display:block;font-size:18px;font-weight:700">' + esc(lesson.titleAr) + "</span>" +
             '<span style="display:block;font-size:14px;color:var(--dim)">' + (lesson.vocab.length + lesson.phrases.length) + " كلمات وعبارات · " + lesson.quiz.length + " أسئلة" +
             (p && p.score != null ? " · أفضل نتيجة: " + p.score + " من " + p.total : "") + "</span></span>" +
             '<span aria-hidden="true" style="font-size:20px;color:' + color + '">‹</span>' +
-            '</button><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">' +
+            '</button><div class="lesson-download">' +
             '<button type="button" class="tool-btn" data-download-lesson="' + esc(lesson.id) + '">⬇️ تنزيل أصوات الموضوع</button>' +
             '<span class="note" data-audio-status="' + track.id + ':' + esc(lesson.id) + '">الحجم ' + formatBytes(lessonAudioSize(track.id, lesson)) + '</span></div></li>';
         });
@@ -3267,7 +3274,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'es-so-app-v16';
+      var APP_SW_CACHE = 'es-so-app-v17';
       // The update button occupies the install button's slot: it appears
       // there only when a genuinely newer version exists, and after the
       // update + reload it hides again and the install button returns
