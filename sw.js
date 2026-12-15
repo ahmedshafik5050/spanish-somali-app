@@ -1,4 +1,4 @@
-const APP_CACHE = 'es-so-app-v6';
+const APP_CACHE = 'es-so-app-v7';
 const AUDIO_CACHE = 'es-so-audio-v1';
 const SETTINGS_CACHE = 'es-so-settings-v1';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
@@ -48,10 +48,15 @@ self.addEventListener('fetch', (event) => {
           // Audio packages go to the persistent audio cache (survives app
           // updates); everything else to the versioned app-shell cache.
           // waitUntil keeps the worker alive until the write finishes.
-          const write = caches.open(isAudioPackage ? AUDIO_CACHE : APP_CACHE)
-            .then((cache) => cache.put(event.request, copy))
-            .catch(() => {});
-          event.waitUntil(write);
+          // Audio JSON packages are transport only; the extracted MP3 in
+          // AUDIO_CACHE is the single authoritative offline copy, so do
+          // not cache the package as a second duplicate.
+          if (!isAudioPackage) {
+            const write = caches.open(APP_CACHE)
+              .then((cache) => cache.put(event.request, copy))
+              .catch(() => {});
+            event.waitUntil(write);
+          }
         }
         return response;
       })
@@ -74,11 +79,27 @@ self.addEventListener('periodicsync', (event) => {
       .then((res) => (res ? res.json() : null))
       .then((setting) => {
         if (!setting || setting.reminderEnabled !== true) return undefined;
+        // Periodic Background Sync timing is browser-controlled and cannot
+        // guarantee the exact chosen minute; still honor the chosen time
+        // as the earliest point and notify at most once per local day.
+        const now = new Date();
+        const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+        if (setting.lastReminderDate === today) return undefined;
+        const parts = String(setting.reminderTime || '19:00').split(':');
+        let hh = parseInt(parts[0], 10), mm = parseInt(parts[1], 10);
+        if (isNaN(hh) || hh < 0 || hh > 23) hh = 19;
+        if (isNaN(mm) || mm < 0 || mm > 59) mm = 0;
+        const due = new Date(now); due.setHours(hh, mm, 0, 0);
+        if (now < due) return undefined;
         return self.registration.showNotification('وقت المذاكرة 📚', {
           body: 'خمس دقائق إسباني أو صومالي النهارده هتفرق. افتح التطبيق وكمّل درس.',
           icon: './icon.svg',
           tag: 'daily-study'
-        });
+        }).then(() => caches.open(SETTINGS_CACHE).then((cache) => cache.put(
+          new URL('./reminder-setting.json', self.registration.scope).href,
+          new Response(JSON.stringify(Object.assign({}, setting, { lastReminderDate: today })),
+            { headers: { 'Content-Type': 'application/json' } })
+        )));
       })
       .catch(() => {})
   );

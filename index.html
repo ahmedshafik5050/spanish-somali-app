@@ -183,6 +183,7 @@
       #install-app-btn { background: var(--so); border-color: var(--so); color: #fff; }
       @media (prefers-color-scheme: dark) { #install-app-btn { color: #06231f; } }
       .share-install-bar button[hidden] { display: none; }
+      .app-brand { display:inline-flex; align-items:center; padding:.35rem .4rem; font-size:1.45rem; line-height:1; font-weight:900; color:var(--so); letter-spacing:0; }
       .installed-message, .install-help {
         display: flex; align-items: center; justify-content: center; gap: .75rem;
         flex-wrap: wrap; padding: .8rem 1rem; text-align: center;
@@ -206,9 +207,10 @@
   </head>
   <body>
     <div class="share-install-bar" id="share-install-bar">
+      <div class="app-brand" aria-label="اسم التطبيق: كلامنا">كلامنا</div>
       <button type="button" id="share-app-btn" aria-label="مشاركة رابط التطبيق">🔗 مشاركة الرابط</button>
       <button type="button" id="install-app-btn" aria-label="تثبيت التطبيق">⬇️ تثبيت التطبيق</button>
-      <button type="button" id="update-app-btn" aria-label="حدث التطبيق">🔄 حدّث التطبيق</button>
+      <button type="button" id="update-app-btn" aria-label="حدث التطبيق" hidden>🔄 حدّث التطبيق</button>
     </div>
     <div class="installed-message" id="installed-message" role="status" aria-live="polite" hidden>
       <span>✅ التطبيق اتثبت بنجاح! افتحه من أيقونته على الشاشة الرئيسية.</span>
@@ -377,19 +379,32 @@
           if (voice) u.voice = voice;
           u.rate = rate;
           u.onend = function () { onEnd(); };
-          u.onerror = function () { onEnd(); };
+          u.onerror = function (ev) {
+            if (!ev || (ev.error !== "canceled" && ev.error !== "interrupted")) {
+              showToast("تعذّرت القراءة المولّدة من المتصفح. جرّب تاني أو اقرأ وردّد.");
+            }
+            onEnd();
+          };
           window.speechSynthesis.speak(u);
         }
         if (findVoiceFor(prefix)) { doSpeak(); return; }
         var onVoicesChanged = function () {
+          if (!findVoiceFor(prefix)) return;
           window.speechSynthesis.removeEventListener("voiceschanged", onVoicesChanged);
           doSpeak();
         };
         window.speechSynthesis.addEventListener("voiceschanged", onVoicesChanged);
         window.setTimeout(function () {
           window.speechSynthesis.removeEventListener("voiceschanged", onVoicesChanged);
-          doSpeak();
-        }, 1000);
+          if (settled) return;
+          settled = true;
+          if (generation === speakGeneration) {
+            showToast(prefix === "so"
+              ? "مفيش صوت صومالي مؤكد في متصفحك، فمش هنشغّل صوت بلغة تانية. التسجيلات الحقيقية موجودة في الدروس."
+              : "مفيش صوت إسباني مؤكد في متصفحك، فمش هنشغّل صوت بلغة تانية.");
+          }
+          onEnd();
+        }, 1200);
       }
 
       /* Audio is NOT bundled in the initial page any more. Recordings live
@@ -442,7 +457,9 @@
           if (!parsed || typeof parsed !== "object") return empty;
           function obj(v) { return (v && typeof v === "object" && !Array.isArray(v)) ? v : {}; }
           return { lessons: obj(parsed.lessons), known: obj(parsed.known),
-                   activities: obj(parsed.activities), updatedAt: parsed.updatedAt || null };
+                   activities: obj(parsed.activities), srs: obj(parsed.srs), daily: obj(parsed.daily),
+                   dailyProgress: obj(parsed.dailyProgress), writing: obj(parsed.writing),
+                   updatedAt: parsed.updatedAt || null };
         } catch (e) {
           return empty;
         }
@@ -478,7 +495,9 @@
       }
       var progress = loadProgress();
       if (!progress.srs || typeof progress.srs !== "object") progress.srs = {};
-      if (!progress.daily || typeof progress.daily !== "object") progress.daily = {}; // "track:lessonId" -> {score,total}; "track:cardId" -> true
+      if (!progress.daily || typeof progress.daily !== "object") progress.daily = {};
+      if (!progress.dailyProgress || typeof progress.dailyProgress !== "object") progress.dailyProgress = {};
+      if (!progress.writing || typeof progress.writing !== "object") progress.writing = {};
       var view = { name: "home" };
       var ui = null; // per-lesson-view UI state
       var listening = null; // listening-challenge state: {questions, idx, chosen, score}
@@ -539,7 +558,7 @@
         if ("caches" in window) {
           caches.open("es-so-settings-v1").then(function (cache) {
             return cache.put(new URL("./reminder-setting.json", window.location.href).href,
-              new Response(JSON.stringify({ reminderEnabled: !!v.reminderEnabled, reminderTime: v.reminderTime || "19:00" }),
+              new Response(JSON.stringify({ reminderEnabled: !!v.reminderEnabled, reminderTime: v.reminderTime || "19:00", lastReminderDate: v.lastReminderDate || null }),
                 { headers: { "Content-Type": "application/json" } }));
           }).catch(function () {});
         }
@@ -594,9 +613,22 @@
       }
       function refreshAudioStatuses() {
         if (!("caches" in window)) return;
-        caches.open(AUDIO_CACHE_NAME).then(function (cache) { return cache.keys(); }).then(function (keys) {
+        caches.open(AUDIO_CACHE_NAME).then(function (cache) {
+          return cache.keys().then(function (keys) {
+            // The extracted MP3 is the single authoritative offline copy.
+            // Remove legacy base64 JSON packages from this cache so a
+            // recording is not stored twice or counted as a recording.
+            keys.forEach(function (req) {
+              if (/\/audio\/[^/]+\.json$/.test(new URL(req.url).pathname)) cache.delete(req);
+            });
+            return keys;
+          });
+        }).then(function (keys) {
           var have = {};
-          keys.forEach(function (req) { have[req.url.split("/").pop().replace(".mp3", "")] = true; });
+          keys.forEach(function (req) {
+            var m = new URL(req.url).pathname.match(/\/audio-cache\/((?:es|so)-\d{3})\.mp3$/);
+            if (m) have[m[1]] = true;
+          });
           document.querySelectorAll("[data-audio-status]").forEach(function (el) {
             var parts = el.getAttribute("data-audio-status").split(":");
             var tr = trackById(parts[0]); if (!tr) return;
@@ -637,7 +669,7 @@
       function reminderDueText() {
         var st = loadSettings();
         if (!st.reminderEnabled) return "التذكير اليومي مش مفعّل.";
-        return "التذكير مفعّل الساعة " + (st.reminderTime || "19:00") + ".";
+        return "التذكير مفعّل حوالين الساعة " + (st.reminderTime || "19:00") + " (الخلفية لا تضمن الوقت الدقيق).";
       }
       function showDailyReminder() {
         var title = "وقت المذاكرة 📚";
@@ -739,6 +771,11 @@
         '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
       function listenHTML(track, text, audioNo, label) {
+        // Never promise Somali sentence audio we cannot provide: without
+        // an authentic recording, show the button only when this browser
+        // has a confirmed Somali voice. No other-language substitution.
+        if (track === "so" && audioNo == null &&
+            (!("speechSynthesis" in window) || !findVoiceFor("so"))) return "";
         var li = listenRegistry.length;
         listenRegistry.push({ track: track, text: text, audioNo: audioNo });
         var color = tColor(track), soft = tSoft(track);
@@ -773,8 +810,7 @@
         playTimer = window.setTimeout(done, 9000);
         var rate = mode === "slow" ? 0.75 : 1;
         if (item.audioNo == null) {
-          if (item.track === "so") { notifyAudioError(); done(); }
-          else speakText(item.text, "es-ES", mode === "slow" ? 0.75 : 0.92, done);
+          speakText(item.text, item.track === "so" ? "so-SO" : "es-ES", mode === "slow" ? 0.75 : 0.92, done);
           return;
         }
         // Cache first: a downloaded topic plays from the exact cache the
@@ -1512,7 +1548,7 @@
               ["أنت","Gracias por tu ayuda. ¡Hasta luego!","غراسياس بور تو أيودا. أستا لويغو!","شكرًا لمساعدتك. إلى اللقاء!"]]}
           ],
           grammar: [
-            { title:"ser و estar: فعلان بمعنى «يكون»", body:"ser للهوية والصفات الثابتة: Soy egipcio (أنا مصري)، La casa es grande (البيت كبير). وestar للحالة والمكان المؤقت: Estoy cansado (أنا متعب)، Estoy en casa (أنا في البيت). قاعدة سريعة: لو الحال ممكن يتغير بكرة، استخدم estar.", examples:["Soy estudiante. — أنا طالب.","Estoy bien, gracias. — أنا بخير، شكرًا.","¿Dónde está la estación? — أين المحطة؟"]},
+            { title:"ser و estar: فعلان بمعنى «يكون»", body:"ser للهوية والأصل والصفات المعرّفة: Soy egipcio (أنا مصري)، Soy de Egipto (أنا من مصر)، La casa es grande (البيت كبير). وestar للمكان والحالة الحالية: Estoy cansado (أنا متعب الآن)، Estoy en casa (أنا في البيت)، وMadrid está en España (مدريد في إسبانيا) رغم أن مكانها ثابت. استثناءات مهمة: ser للوقت والمناسبات ومكان حدوثها (La fiesta es aquí الحفلة هنا)، وestar مع صفات تتغير دلالتها (ser listo ذكي / estar listo جاهز).", examples:["Soy estudiante. — أنا طالب.","Estoy bien, gracias. — أنا بخير، شكرًا.","¿Dónde está la estación? — أين المحطة؟","Madrid está en España. — مدريد في إسبانيا.","La fiesta es aquí. — الحفلة هنا."]},
             { title:"التذكير والتأنيث وأدوات التعريف", body:"أغلب الأسماء المنتهية بـ o مذكرة (el libro الكتاب) والمنتهية بـ a مؤنثة (la casa البيت)، والصفة تتبع الاسم: casa grande / libro nuevo. للجمع: los libros, las casas. استثناءات مشهورة: el día (اليوم)، la mano (اليد).", examples:["el coche nuevo — السيارة الجديدة","la mesa grande — الطاولة الكبيرة","los niños — الأولاد"]},
             { title:"الضمائر وحروف الجر الأساسية", body:"yo أنا، tú أنت، él/ella هو/هي، nosotros نحن، ellos هم. حروف الجر: en في/على، de من، a إلى، con مع، para لأجل، sin بدون. لاحظ: a + el = al (voy al mercado أذهب إلى السوق)، de + el = del.", examples:["Voy a la escuela. — أذهب إلى المدرسة.","Estoy con mi familia. — أنا مع عائلتي.","Esto es para ti. — هذا لك."]},
             { title:"تصريف الحاضر للأفعال المنتظمة", body:"أفعال -ar: hablar → hablo, hablas, habla. أفعال -er: comer → como, comes, come. أفعال -ir: vivir → vivo, vives, vive. النهاية نفسها تخبرك بالفاعل، فغالبًا نحذف الضمير: Hablo español = أتكلم الإسبانية.", examples:["Trabajo todos los días. — أعمل كل يوم.","¿Dónde vives? — أين تسكن؟","Comemos a las dos. — نأكل في الساعة الثانية."]}
@@ -1536,6 +1572,12 @@
               ["Trabajo de lunes a viernes.","تراباخو دي لونيس أ بيرنيس","أعمل من الاثنين إلى الجمعة."],
               ["La reunión empieza a las nueve.","لا ريونيون إمبييثا أ لاس نويبيه","الاجتماع يبدأ في التاسعة."],
               ["¿Puedes enviarme el informe hoy?","بويديس إنبيارميه إل إنفورميه أوي؟","هل تستطيع إرسال التقرير لي اليوم؟"]]}
+          ],
+          grammarQuiz: [
+            { prompt:"اختر الصح: Madrid ___ en España.", options:["es","está","son"], answer:1, explain:"المكان يستخدم estar حتى لو ثابت." },
+            { prompt:"اختر الصح: Yo ___ egipcio.", options:["estoy","soy","está"], answer:1, explain:"الهوية والأصل يستخدمان ser." },
+            { prompt:"اختر الصح: ___ cansado hoy.", options:["Soy","Estoy","Es"], answer:1, explain:"الحالة الحالية تستخدم estar." },
+            { prompt:"اختر الصح: La casa ___ grande.", options:["está","es","estoy"], answer:1, explain:"الصفة المعرّفة تستخدم ser." }
           ],
           dialect: "إسبانيا مقابل أمريكا اللاتينية: في إسبانيا يُستخدم vosotros (أنتم) وتصريفه، وفي أمريكا اللاتينية يُقال ustedes للجميع. كلمات تختلف: coche (إسبانيا) مقابل carro/auto (لاتيني) للسيارة، وordenador مقابل computadora للحاسوب. النطق: حرفا c قبل e/i وz يُنطقان «ث» في معظم إسبانيا و«س» في أمريكا اللاتينية. المحتوى هنا محايد يفهمه الطرفان، مع التنبيه عند الاختلاف المهم."
         },
@@ -1596,6 +1638,12 @@
               ["Kulanku wuxuu bilaabmayaa sagaalka.","كولانكو وحاو بيلابمايا ساغالكا","الاجتماع يبدأ في التاسعة."],
               ["Ma ii soo diri kartaa warbixinta maanta?","ما إي سو ديري كارتا واربيحينتا مانتا؟","هل تستطيع إرسال التقرير لي اليوم؟"]]}
           ],
+          grammarQuiz: [
+            { prompt:"اختر معنى buuggayga:", options:["كتابي","كتابك","الكتاب"], answer:0, explain:"اللاحقة -kayga تعني لي/خاصتي." },
+            { prompt:"اختر الصح لمعنى «أنا ذاهب الآن»:", options:["Waan tagayaa","Waad tagayaa","Wuu tagayaa"], answer:0, explain:"waan للمتكلم أنا." },
+            { prompt:"أداة التعريف في gabarta تدل على:", options:["مذكر","مؤنث","جمع"], answer:1, explain:"-ta نهاية تعريف مؤنثة شائعة." },
+            { prompt:"اختر معنى ii keen:", options:["أحضر لي","أحضر لك","اذهب معي"], answer:0, explain:"ii تعني لي." }
+          ],
           dialect: "المحتوى هنا بالصومالية المعيارية (اللهجة الشمالية/الفصحى المكتوبة) وهي المفهومة في الصومال وجيبوتي وشمال شرق كينيا وشرق إثيوبيا. توجد لهجات جنوبية مثل الماي (Maay) تختلف كثيرًا في المفردات والنطق، فلو هدفك منطقة بعينها أخبرنا. النطق بالحروف العربية هنا تقريبي للمساعدة فقط: حرفا c وx أصوات حلقية لا مقابل دقيق لها بالعربية، فاعتمد على التسجيلات الحقيقية في الدروس."
         }
       };
@@ -1603,6 +1651,8 @@
       function ensureProgressExtra() {
         if (!progress.srs || typeof progress.srs !== "object") progress.srs = {};
         if (!progress.daily || typeof progress.daily !== "object") progress.daily = {};
+        if (!progress.dailyProgress || typeof progress.dailyProgress !== "object") progress.dailyProgress = {};
+        if (!progress.writing || typeof progress.writing !== "object") progress.writing = {};
       }
       function todayKey() {
         var d = new Date();
@@ -1630,12 +1680,15 @@
           card("🔁", "المراجعة المتباعدة", due ? ("عندك " + due + " بطاقة مستحقة للمراجعة النهاردة — اللي تنساه يرجع أسرع، واللي تعرفه يتباعد.") : "مفيش بطاقات مستحقة النهاردة. المراجعة المتباعدة ترجع لك اللي نسيته في الوقت الصح.", "srs", "ابدأ المراجعة") +
           card("✍️", "تدريب كتابة جملة كاملة", "اكتب الجملة كلها بـ" + track.nameAr + " من معناها بالعربي، وهنصحح لك فورًا.", "writing", "ابدأ الكتابة") +
           card("🌅", "التحدي اليومي", dailyDone ? "خلصت تحدي النهاردة ✅ خمس عبارات في خمس دقايق — ارجع بكرة." : "خمس عبارات بس النهاردة، خمس دقايق وتبني عادة.", "daily", dailyDone ? "شوف تحدي النهاردة" : "ابدأ تحدي النهاردة") +
-          card("🏆", "شهادة وملخص الإنجاز", done >= total ? "خلصت كل الدروس! شهادتك جاهزة للمشاركة أو الطباعة." : ("أنهيت " + done + " من " + total + " دروس. ملخص إنجازك جاهز، والشهادة تكمل بإنهاء كل الدروس."), "cert", "شوف ملخص الإنجاز");
+          card("🏆", "شهادة إتمام الدورة وملخص الإنجاز", done >= total ? "خلصت كل الدروس! شهادتك جاهزة للمشاركة أو الطباعة." : ("أنهيت " + done + " من " + total + " دروس. ملخص إنجازك جاهز، والشهادة تكمل بإنهاء كل الدروس."), "cert", "شوف ملخص الإنجاز");
       }
       function initExtra(trackId, mode) {
         ensureProgressExtra();
         extraState = { track: trackId, mode: mode || "dialogues", dlg: 0, srsQueue: null, srsIdx: 0, srsRevealed: false, srsDone: 0,
-          writePool: null, writeIdx: 0, writeResult: null, dailyIdx: 0, dailyRevealed: false };
+          writePool: null, writeIdx: 0, writeResult: null, writeCounted: {}, writeCorrect: 0,
+          grammarIdx: 0, grammarChoice: null, grammarScore: 0,
+          roleDlg: 0, roleIdx: 0, roleChoice: null, roleScore: 0, roleOptions: null,
+          dailyIdx: 0, dailyRevealed: false };
         if (mode === "srs") { extraState.srsQueue = srsDueCards(trackById(trackId)).slice(0, 20); }
         if (mode === "writing") { extraState.writePool = shuffleArr(sentencePool(trackById(trackId))).slice(0, 8); }
       }
@@ -1651,7 +1704,7 @@
         var today = todayKey();
         return allCards(track).filter(function (x) {
           var st = progress.srs[track.id + ":" + x.card.id];
-          if (!st) return !progress.known[track.id + ":" + x.card.id];
+          if (!st) return true; // known and SRS are independent states
           return st.due <= today;
         });
       }
@@ -1659,26 +1712,52 @@
         stopCurrentSound();
         if (!("speechSynthesis" in window)) { showToast("المتصفح ده ما بيدعمش قراءة النصوص صوتيًا. اقرأ الحوار سطرًا سطرًا وردّده."); return; }
         var lang = trackId === "es" ? "es-ES" : "so-SO";
-        var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-        var voice = null;
-        voices.forEach(function (v) { if (!voice && v.lang && v.lang.toLowerCase().indexOf(lang.slice(0, 2)) === 0) voice = v; });
-        if (trackId === "so" && !voice) {
-          showToast("مفيش صوت صومالي مولّد في متصفحك، فمش هنقرأ الحوار بصوت غلط. التسجيلات الحقيقية موجودة في الدروس، وهنا اقرأ وردّد وجرّب الميكروفون.");
-          return;
+        var prefix = lang.slice(0, 2);
+        var generation = speakGeneration;
+        var started = false;
+        function begin() {
+          if (started || generation !== speakGeneration) return;
+          var voice = findVoiceFor(prefix);
+          if (!voice) {
+            showToast(trackId === "so"
+              ? "مفيش صوت صومالي مؤكد في متصفحك، فمش هنقرأ الحوار بصوت غلط. التسجيلات الحقيقية موجودة في الدروس، وهنا اقرأ وردّد وجرّب الميكروفون."
+              : "مفيش صوت إسباني مؤكد في متصفحك، فمش هنقرأ الحوار بصوت بلغة تانية.");
+            return;
+          }
+          started = true;
+          showToast("🔊 قراءة مولّدة من المتصفح للحوار كاملًا (مش تسجيل ناطق حقيقي). دوس «إيقاف الصوت» في أي وقت.");
+          dlg.lines.forEach(function (ln, idx) {
+            var u = new SpeechSynthesisUtterance(ln[1]);
+            u.lang = lang; u.rate = rate; u.voice = voice;
+            u.onerror = function (ev) {
+              if (generation !== speakGeneration) return;
+              if (ev && (ev.error === "canceled" || ev.error === "interrupted")) return;
+              showToast("تعذّرت القراءة المولّدة عند السطر " + (idx + 1) + ". دوس إيقاف الصوت وجرّب تاني.");
+            };
+            u.onend = function () {
+              if (generation === speakGeneration && idx === dlg.lines.length - 1) showToast("خلص الحوار ✅");
+            };
+            window.speechSynthesis.speak(u);
+          });
         }
-        showToast("🔊 قراءة مولّدة من المتصفح للحوار كاملًا (مش تسجيل ناطق حقيقي).");
-        dlg.lines.forEach(function (ln) {
-          var u = new SpeechSynthesisUtterance(ln[1]);
-          u.lang = lang; u.rate = rate; if (voice) u.voice = voice;
-          window.speechSynthesis.speak(u);
-        });
+        if (findVoiceFor(prefix)) { begin(); return; }
+        var onVoicesChanged = function () {
+          if (!findVoiceFor(prefix)) return;
+          window.speechSynthesis.removeEventListener("voiceschanged", onVoicesChanged);
+          begin();
+        };
+        window.speechSynthesis.addEventListener("voiceschanged", onVoicesChanged);
+        window.setTimeout(function () {
+          window.speechSynthesis.removeEventListener("voiceschanged", onVoicesChanged);
+          begin();
+        }, 1200);
       }
       function extraHTML() {
         var track = trackById(view.track || "es");
         if (!extraState || extraState.track !== track.id) initExtra(track.id, view.mode);
         var color = tColor(track.id), soft = tSoft(track.id);
         var mode = extraState.mode;
-        var titles = { dialogues: "💬 حوارات وقواعد ومواقف", srs: "🔁 المراجعة المتباعدة", writing: "✍️ تدريب كتابة جملة كاملة", daily: "🌅 التحدي اليومي", cert: "🏆 شهادة وملخص الإنجاز" };
+        var titles = { dialogues: "💬 حوارات وقواعد ومواقف", srs: "🔁 المراجعة المتباعدة", writing: "✍️ تدريب كتابة جملة كاملة", daily: "🌅 التحدي اليومي", cert: "🏆 شهادة إتمام الدورة وملخص الإنجاز" };
         var h = '<button type="button" class="backlink" data-nav="track" style="color:' + color + '">→ كل دروس ' + esc(track.nameAr) + "</button>" +
           '<h2 style="margin:4px 0 0;font-size:24px;font-weight:800">' + titles[mode] + " — " + esc(track.nameAr) + "</h2>";
         if (mode === "dialogues") {
@@ -1688,7 +1767,8 @@
             h += '<section class="card" style="margin-top:16px"><h3 style="margin:0;font-size:18px;font-weight:800">' + esc(d.title) + "</h3>" +
               '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
               '<button type="button" class="tool-btn" data-extra-play-dlg="' + di + ':1">▶️ اسمع الحوار كاملًا</button>' +
-              '<button type="button" class="tool-btn" data-extra-play-dlg="' + di + ':0.75">🐢 اسمعه بطيء 0.75×</button></div><ul class="vlist">';
+              '<button type="button" class="tool-btn" data-extra-play-dlg="' + di + ':0.75">🐢 اسمعه بطيء 0.75×</button>' +
+              '<button type="button" class="tool-btn" data-extra-stop-speech="1">⏹️ إيقاف الصوت</button></div><ul class="vlist">';
             d.lines.forEach(function (ln) {
               h += '<li class="vrow"><div style="min-width:0"><p style="margin:0;font-size:12px;color:var(--dim)">' + esc(ln[0]) + '</p>' +
                 '<p class="tgt">' + esc(ln[1]) + '</p><p class="sub">النطق التقريبي: ' + esc(ln[2]) + " · " + esc(ln[3]) + "</p></div>" +
@@ -1704,6 +1784,62 @@
             g.examples.forEach(function (e2) { h += "<li>" + esc(e2) + "</li>"; });
             h += "</ul></section>";
           });
+          // Applied grammar exercise
+          var gq = ex.grammarQuiz || [];
+          if (gq.length) {
+            h += '<section class="card" style="margin-top:16px"><h4 style="margin:0;font-size:17px;font-weight:800">✏️ تمرين قواعد تطبيقي</h4>';
+            if (extraState.grammarIdx >= gq.length) {
+              h += '<p style="margin:8px 0 0;line-height:1.9">خلصت تمرين القواعد ✅ نتيجتك ' + extraState.grammarScore + ' من ' + gq.length + '.</p>' +
+                '<button type="button" class="tool-btn" data-extra-grammar-restart="1" style="margin-top:10px">العب تاني</button>';
+            } else {
+              var gitem = gq[extraState.grammarIdx];
+              h += '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">سؤال ' + (extraState.grammarIdx + 1) + ' من ' + gq.length + '</p>' +
+                '<p style="margin:6px 0 0;font-size:17px;font-weight:700">' + esc(gitem.prompt) + '</p><div style="display:grid;gap:8px;margin-top:12px">';
+              gitem.options.forEach(function (opt, oi) {
+                var chosen = extraState.grammarChoice === oi;
+                var mark = extraState.grammarChoice == null ? "" : (oi === gitem.answer ? " ✅" : (chosen ? " ❌" : ""));
+                h += '<button type="button" class="opt" data-extra-grammar-answer="' + oi + '"' + (extraState.grammarChoice != null ? " disabled" : "") + '>' + esc(opt) + mark + '</button>';
+              });
+              h += '</div>';
+              if (extraState.grammarChoice != null) {
+                h += '<p style="margin:10px 0 0;line-height:1.9">' + (extraState.grammarChoice === gitem.answer ? "صح ✅ " : "مش دي. ") + esc(gitem.explain) + '</p>' +
+                  '<button type="button" class="btn-main" data-extra-grammar-next="1" style="margin-top:10px;background:' + color + '">السؤال اللي بعده ←</button>';
+              }
+            }
+            h += '</section>';
+          }
+          // Interactive role-play: learner supplies their own lines.
+          var roleDlg = ex.dialogues[extraState.roleDlg % ex.dialogues.length];
+          var userLines = roleDlg.lines.map(function (ln, idx) { return { ln: ln, idx: idx }; })
+            .filter(function (x) { return x.ln[0] === "أنت" || x.ln[0] === "Adiga"; });
+          h += '<section class="card" style="margin-top:16px"><h4 style="margin:0;font-size:17px;font-weight:800">🎭 لعب أدوار تفاعلي — ' + esc(roleDlg.title) + '</h4>';
+          if (extraState.roleIdx >= userLines.length) {
+            h += '<p style="margin:8px 0 0;line-height:1.9">خلصت لعب الأدوار ✅ نتيجتك ' + extraState.roleScore + ' من ' + userLines.length + '.</p>' +
+              '<button type="button" class="tool-btn" data-extra-role-restart="1" style="margin-top:10px">حوار تاني</button>';
+          } else {
+            var cur = userLines[extraState.roleIdx];
+            var prev = roleDlg.lines[cur.idx - 1];
+            if (!extraState.roleOptions) {
+              var distract = [];
+              ex.dialogues.forEach(function (d) { d.lines.forEach(function (ln) {
+                if ((ln[0] === "أنت" || ln[0] === "Adiga") && ln[1] !== cur.ln[1]) distract.push(ln[1]);
+              }); });
+              extraState.roleOptions = shuffleArr([cur.ln[1]].concat(shuffleArr(distract).slice(0, 2)));
+            }
+            h += '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">دورك ' + (extraState.roleIdx + 1) + ' من ' + userLines.length + (prev ? ' · الطرف التاني قال: <span dir="ltr">' + esc(prev[1]) + '</span>' : '') + '</p>' +
+              '<p style="margin:6px 0 0;font-size:17px;font-weight:700">ردّك بالعربي: ' + esc(cur.ln[3]) + ' — اختار الرد الصح:</p><div style="display:grid;gap:8px;margin-top:12px">';
+            extraState.roleOptions.forEach(function (opt, oi) {
+              var chosen2 = extraState.roleChoice === oi;
+              var mark2 = extraState.roleChoice == null ? "" : (opt === cur.ln[1] ? " ✅" : (chosen2 ? " ❌" : ""));
+              h += '<button type="button" class="opt" dir="ltr" style="text-align:left" data-extra-role-answer="' + oi + '"' + (extraState.roleChoice != null ? " disabled" : "") + '>' + esc(opt) + mark2 + '</button>';
+            });
+            h += '</div>';
+            if (extraState.roleChoice != null) {
+              h += '<p style="margin:10px 0 0;line-height:1.9">' + (extraState.roleOptions[extraState.roleChoice] === cur.ln[1] ? "صح ✅ " : "الرد الصح: ") + '<strong dir="ltr">' + esc(cur.ln[1]) + '</strong> · النطق التقريبي: ' + esc(cur.ln[2]) + '</p>' +
+                '<button type="button" class="btn-main" data-extra-role-next="1" style="margin-top:10px;background:' + color + '">الدور اللي بعده ←</button>';
+            }
+          }
+          h += '</section>';
           h += '<h3 style="margin:24px 0 0;font-size:20px;font-weight:800">🧭 مواقف ناقصة: رسمي وبنك ومواصلات وجيران وعمل</h3>';
           ex.situations.forEach(function (s) {
             h += '<section class="card" style="margin-top:12px"><h4 style="margin:0;font-size:16px;font-weight:800;color:' + color + '">' + esc(s.title) + '</h4><ul class="vlist">';
@@ -1744,6 +1880,7 @@
           var pool = extraState.writePool || [];
           if (extraState.writeIdx >= pool.length) {
             h += '<div style="margin-top:24px;border-radius:24px;padding:24px;text-align:center;background:' + soft + '"><p style="margin:0;font-size:20px;font-weight:800">خلصت جولة الكتابة ✅</p>' +
+              '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">محفوظ في تقدمك: ' + ((progress.writing[track.id] || {}).correct || 0) + ' إجابة صح من ' + ((progress.writing[track.id] || {}).attempts || 0) + ' محاولة كتابة.</p>' +
               '<button type="button" class="btn-main" data-extra-open="writing" style="margin-top:14px;background:' + color + '">جولة جديدة</button></div>';
           } else {
             var w = pool[extraState.writeIdx];
@@ -1759,14 +1896,18 @@
         } else if (mode === "daily") {
           var items = dailyItems(track);
           var doneToday = !!progress.daily[todayKey() + ":" + track.id];
-          h += '<p style="margin:8px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">خمس عبارات النهاردة (' + todayKey() + ') — اسمع وردّد وعلّم كل واحدة، خمس دقايق وخلاص.' + (doneToday ? " خلصته النهاردة ✅" : "") + "</p><ol style=\"list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px\">";
+          var dailyChecked = progress.dailyProgress[todayKey() + ":" + track.id] || [];
+          var checkedCount = items.filter(function (it) { return dailyChecked.indexOf(it.card.id) >= 0; }).length;
+          h += '<p style="margin:8px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">خمس عبارات النهاردة (' + todayKey() + ') — راجع كل عبارة وعلّمها بنفسك. خلصت ' + checkedCount + ' من ٥.' + (doneToday ? " تحدي النهاردة مكتمل ✅" : "") + "</p><ol style=\"list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px\">";
           items.forEach(function (it, i) {
+            var checked = dailyChecked.indexOf(it.card.id) >= 0;
             h += '<li class="card"><p style="margin:0;font-size:13px;color:var(--dim)">' + (i + 1) + " من ٥ · " + esc(it.lesson.titleAr) + '</p><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div style="min-width:0">' +
               '<p dir="ltr" style="margin:4px 0 0;text-align:left;font-size:20px;font-weight:800">' + esc(it.card.target) + '</p>' +
               '<p style="margin:2px 0 0;font-size:14px;color:var(--dim)">النطق التقريبي: ' + esc(it.card.pron) + " · " + esc(it.card.meaning) + "</p></div>" +
-              listenHTML(track.id, it.card.target, it.card.audioNo, it.card.target) + "</div></li>";
+              listenHTML(track.id, it.card.target, it.card.audioNo, it.card.target) + "</div>" +
+              '<button type="button" class="tool-btn" data-extra-daily-check="' + esc(it.card.id) + '" aria-pressed="' + checked + '" style="margin-top:10px">' + (checked ? "✅ راجعتها" : "علّم إني راجعتها") + "</button></li>";
           });
-          h += "</ol>" + (doneToday ? "" : '<button type="button" class="btn-main" data-extra-daily-done="1" style="margin-top:16px;background:' + color + '">خلصت تحدي النهاردة ✓</button>');
+          h += "</ol>" + (doneToday ? "" : '<button type="button" class="btn-main" data-extra-daily-done="1"' + (checkedCount < items.length ? " disabled" : "") + ' style="margin-top:16px;background:' + color + '">خلصت تحدي النهاردة ✓ (' + checkedCount + '/٥)</button>');
         } else if (mode === "cert") {
           var done = doneCount(track.id), total = track.lessons.length, known = knownCount(track.id), cards = totalCards(track.id);
           var streak = dailyStreak(track);
@@ -1774,12 +1915,12 @@
             '<p style="margin:0;font-size:40px">🏆</p>' +
             '<p style="margin:4px 0 0;font-size:15px;font-weight:800">كلامنا</p>' +
             '<p style="margin:2px 0 0;font-size:13px;color:var(--dim)">تعلّم الإسبانية والصومالية بالعربي</p>' +
-            '<h3 style="margin:8px 0 0;font-size:22px;font-weight:800">' + (done >= total ? "شهادة إتمام مسار " + track.nameAr : "ملخص إنجاز " + track.nameAr) + "</h3>" +
+            '<h3 style="margin:8px 0 0;font-size:22px;font-weight:800">' + (done >= total ? "شهادة إتمام دورة " + track.nameAr : "ملخص إنجاز " + track.nameAr) + "</h3>" +
             '<p style="margin:10px 0 0;font-size:15px;line-height:2">أنهيت ' + done + " من " + total + " دروس · عارف " + known + " من " + cards + " بطاقة<br>أيام تحدي يومي متتالية: " + streak + "<br>التاريخ: " + todayKey() + "</p>" +
-            (done >= total ? '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">مبروك! خلصت المسار كله — شارك الشهادة أو اطبعها.</p>' : '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">الشهادة الكاملة تفتح بإنهاء كل الدروس، وملخصك الحالي قابل للمشاركة والطباعة برضه.</p>') +
+            (done >= total ? '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">مبروك! خلصت الدورة كلها — شارك شهادة إتمام الدورة أو اطبعها. دي شهادة إتمام دورة، مش إثبات مستوى لغوي.</p>' : '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">شهادة إتمام الدورة تفتح بإنهاء كل الدروس، وملخصك الحالي قابل للمشاركة والطباعة برضه. الشهادة ليست إثبات مستوى لغوي.</p>') +
             '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center">' +
             '<button type="button" class="tool-btn" data-extra-cert-share="1">📤 شارك الإنجاز</button>' +
-            '<button type="button" class="tool-btn" data-extra-cert-print="1">🖨️ اطبع الشهادة</button></div></section>';
+            '<button type="button" class="tool-btn" data-extra-cert-print="1">🖨️ اطبع شهادة إتمام الدورة</button></div></section>';
         }
         return h;
       }
@@ -1805,8 +1946,13 @@
         return n;
       }
       function certText(track) {
-        return "🏆 إنجازي في «كلامنا» لتعلم " + track.nameAr + ": أنهيت " + doneCount(track.id) + " من " + track.lessons.length +
+        return "🏆 شهادة إتمام دورة «كلامنا» لتعلم " + track.nameAr + ": أنهيت " + doneCount(track.id) + " من " + track.lessons.length +
           " دروس، وعارف " + knownCount(track.id) + " من " + totalCards(track.id) + " بطاقة. جرّب «كلامنا» لتعلّم الإسبانية والصومالية بالعربي: https://ahmedshafik5050.github.io/spanish-somali-app/";
+      }
+      if ("speechSynthesis" in window && window.speechSynthesis.addEventListener) {
+        window.speechSynthesis.addEventListener("voiceschanged", function () {
+          if (view.name === "extra" && extraState && extraState.mode === "dialogues") render(false);
+        });
       }
       function handleExtraClick(closest) {
         var open = closest("[data-extra-open]");
@@ -1817,6 +1963,7 @@
           speakDialogue(view.track, EXTRA[view.track].dialogues[parseInt(pp[0], 10)], parseFloat(pp[1]));
           return true;
         }
+        if (closest("[data-extra-stop-speech]")) { stopCurrentSound(); showToast("وقفنا الصوت."); return true; }
         if (closest("[data-extra-srs-reveal]")) { extraState.srsRevealed = true; render(false); return true; }
         var grade = closest("[data-extra-srs-grade]");
         if (grade && extraState && extraState.srsQueue) {
@@ -1828,7 +1975,6 @@
           var box = grade.getAttribute("data-extra-srs-grade") === "1" ? Math.min(prev.box + 1, intervals.length) : 0;
           var due = new Date(); due.setDate(due.getDate() + (box === 0 ? 1 : intervals[box - 1]));
           progress.srs[key] = { box: box, due: due.getFullYear() + "-" + ("0" + (due.getMonth() + 1)).slice(-2) + "-" + ("0" + due.getDate()).slice(-2) };
-          if (box > 0) progress.known[key] = true;
           saveProgress();
           extraState.srsIdx++; extraState.srsDone++; extraState.srsRevealed = false;
           render(false); return true;
@@ -1841,7 +1987,16 @@
           } else {
             var val = input ? input.value : "";
             var ok = normalizeSpeech(val, view.track) === normalizeSpeech(w.target, view.track) && val.trim().length > 0;
-            extraState.writeResult = ok ? "صح ✅ أحسنت!" : 'قريب! راجع الإجابة: <strong dir="ltr">' + esc(w.target) + "</strong>";
+            if (!extraState.writeCounted[extraState.writeIdx]) {
+              extraState.writeCounted[extraState.writeIdx] = true;
+              ensureProgressExtra();
+              var ws = progress.writing[view.track] || { attempts: 0, correct: 0, updatedAt: null };
+              ws.attempts++; if (ok) { ws.correct++; extraState.writeCorrect++; }
+              ws.updatedAt = new Date().toISOString();
+              progress.writing[view.track] = ws;
+              saveProgress();
+            }
+            extraState.writeResult = ok ? "صح ✅ أحسنت! (اتحفظت في تقدمك)" : 'قريب! راجع الإجابة: <strong dir="ltr">' + esc(w.target) + "</strong>";
             if (input) extraState.writeValue = val;
           }
           render(false);
@@ -1849,11 +2004,43 @@
           if (inp2 && extraState.writeValue) inp2.value = extraState.writeValue;
           return true;
         }
+        var gAns = closest("[data-extra-grammar-answer]");
+        if (gAns && extraState.grammarChoice == null) {
+          extraState.grammarChoice = parseInt(gAns.getAttribute("data-extra-grammar-answer"), 10);
+          if (extraState.grammarChoice === EXTRA[view.track].grammarQuiz[extraState.grammarIdx].answer) extraState.grammarScore++;
+          render(false); return true;
+        }
+        if (closest("[data-extra-grammar-next]")) { extraState.grammarIdx++; extraState.grammarChoice = null; render(false); return true; }
+        if (closest("[data-extra-grammar-restart]")) { extraState.grammarIdx = 0; extraState.grammarChoice = null; extraState.grammarScore = 0; render(false); return true; }
+        var rAns = closest("[data-extra-role-answer]");
+        if (rAns && extraState.roleChoice == null) {
+          extraState.roleChoice = parseInt(rAns.getAttribute("data-extra-role-answer"), 10);
+          var rd = EXTRA[view.track].dialogues[extraState.roleDlg % EXTRA[view.track].dialogues.length];
+          var ul = rd.lines.filter(function (ln) { return ln[0] === "أنت" || ln[0] === "Adiga"; });
+          if (extraState.roleOptions[extraState.roleChoice] === ul[extraState.roleIdx][1]) extraState.roleScore++;
+          render(false); return true;
+        }
+        if (closest("[data-extra-role-next]")) { extraState.roleIdx++; extraState.roleChoice = null; extraState.roleOptions = null; render(false); return true; }
+        if (closest("[data-extra-role-restart]")) { extraState.roleDlg++; extraState.roleIdx = 0; extraState.roleChoice = null; extraState.roleScore = 0; extraState.roleOptions = null; render(false); return true; }
+        var dCheck = closest("[data-extra-daily-check]");
+        if (dCheck) {
+          ensureProgressExtra();
+          var dKey = todayKey() + ":" + view.track;
+          var arr = progress.dailyProgress[dKey] || [];
+          var cid = dCheck.getAttribute("data-extra-daily-check");
+          var pos = arr.indexOf(cid);
+          if (pos >= 0) arr.splice(pos, 1); else arr.push(cid);
+          progress.dailyProgress[dKey] = arr;
+          saveProgress(); render(false); return true;
+        }
         if (closest("[data-extra-write-next]")) { extraState.writeIdx++; extraState.writeResult = null; extraState.writeValue = ""; render(true); return true; }
         if (closest("[data-extra-daily-done]")) {
           ensureProgressExtra();
+          var items2 = dailyItems(trackById(view.track));
+          var checked2 = progress.dailyProgress[todayKey() + ":" + view.track] || [];
+          var allChecked = items2.every(function (it) { return checked2.indexOf(it.card.id) >= 0; });
+          if (!allChecked) { showToast("علّم كل عبارة من الخمسة بعد ما تراجعها، وبعدين أكّد إتمام التحدي."); return true; }
           progress.daily[todayKey() + ":" + view.track] = true;
-          dailyItems(trackById(view.track)).forEach(function (it) { progress.known[view.track + ":" + it.card.id] = true; });
           saveProgress(); showToast("برافو! خلصت تحدي النهاردة ✅"); render(false); return true;
         }
         if (closest("[data-extra-cert-share]")) {
@@ -1867,7 +2054,7 @@
           var track = trackById(view.track);
           var w2 = window.open("", "_blank");
           if (w2) {
-            w2.document.write("<html dir='rtl' lang='ar'><head><meta charset='utf-8'><title>كلامنا | شهادة إنجاز</title></head><body style='font-family:sans-serif;text-align:center;padding:60px'><h1>🏆 كلامنا</h1><p style='font-size:18px;font-weight:700'>تعلّم الإسبانية والصومالية بالعربي</p><h2>شهادة إنجاز</h2><p style='font-size:20px;line-height:2'>" + esc(certText(track)) + "</p><p>" + todayKey() + "</p></body></html>");
+            w2.document.write("<html dir='rtl' lang='ar'><head><meta charset='utf-8'><title>كلامنا | شهادة إتمام دورة</title></head><body style='font-family:sans-serif;text-align:center;padding:60px'><h1>🏆 كلامنا</h1><p style='font-size:18px;font-weight:700'>تعلّم الإسبانية والصومالية بالعربي</p><h2>شهادة إتمام دورة</h2><p>شهادة إتمام دورة تعليمية، وليست إثبات مستوى لغوي.</p><p style='font-size:20px;line-height:2'>" + esc(certText(track)) + "</p><p>" + todayKey() + "</p></body></html>");
             w2.document.close(); w2.focus(); w2.print();
           } else showToast("المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة وجرّب تاني.");
           return true;
@@ -2159,7 +2346,7 @@
                 cleanSettings.reminderTime = data.settings.reminderTime;
               }
             }
-            var cleanSrs = {}, cleanDaily = {};
+            var cleanSrs = {}, cleanDaily = {}, cleanDailyProgress = {}, cleanWriting = {};
             if (p.srs != null) { if (!isObj(p.srs)) throw new Error("bad srs");
               Object.keys(p.srs).forEach(function (k) { var v = p.srs[k];
                 if (!validCards[k] || !isObj(v) || !/^\d{4}-\d{2}-\d{2}$/.test(v.due || "")) throw new Error("bad srs entry");
@@ -2168,7 +2355,22 @@
               Object.keys(p.daily).forEach(function (k) {
                 if (!/^\d{4}-\d{2}-\d{2}:(es|so)$/.test(k) || p.daily[k] !== true) throw new Error("bad daily entry");
                 cleanDaily[k] = true; }); }
+            if (p.dailyProgress != null) { if (!isObj(p.dailyProgress)) throw new Error("bad daily progress");
+              Object.keys(p.dailyProgress).forEach(function (k) {
+                if (!/^\d{4}-\d{2}-\d{2}:(es|so)$/.test(k) || !Array.isArray(p.dailyProgress[k])) throw new Error("bad daily progress entry");
+                var trk = k.split(":")[1];
+                cleanDailyProgress[k] = p.dailyProgress[k].filter(function (cid) { return validCards[trk + ":" + cid]; }).slice(0, 5);
+              }); }
+            if (p.writing != null) { if (!isObj(p.writing)) throw new Error("bad writing");
+              Object.keys(p.writing).forEach(function (k) {
+                if (k !== "es" && k !== "so") throw new Error("bad writing track");
+                var wv = p.writing[k]; if (!isObj(wv)) throw new Error("bad writing entry");
+                var at = Number(wv.attempts) || 0, co = Number(wv.correct) || 0;
+                if (at < 0 || co < 0 || co > at) throw new Error("bad writing numbers");
+                cleanWriting[k] = { attempts: at, correct: co, updatedAt: typeof wv.updatedAt === "string" ? wv.updatedAt : null };
+              }); }
             var incoming = { lessons: cleanLessons, known: cleanKnown, activities: cleanActivities, srs: cleanSrs, daily: cleanDaily,
+                             dailyProgress: cleanDailyProgress, writing: cleanWriting,
                              updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : null };
             var summary = "الملف فيه " + Object.keys(cleanLessons).length + " درس منتهي و" + Object.keys(cleanKnown).length + " بطاقة معروفة.";
             var replace = window.confirm(summary + "\n\nموافق = استبدال تقدمك الحالي بالملف.\nإلغاء = اختيار الدمج أو الإلغاء الكامل.");
@@ -2176,7 +2378,7 @@
             if (replace) {
               finalProgress = incoming;
             } else if (window.confirm("تدمج الملف مع تقدمك الحالي وتاخد الأفضل من كل واحد؟\nموافق = دمج، إلغاء = ما تعملش حاجة.")) {
-              finalProgress = { lessons: {}, known: {}, activities: {}, srs: {}, daily: {}, updatedAt: null };
+              finalProgress = { lessons: {}, known: {}, activities: {}, srs: {}, daily: {}, dailyProgress: {}, writing: {}, updatedAt: null };
               [progress, incoming].forEach(function (src) {
                 Object.keys(src.lessons || {}).forEach(function (k) {
                   var cur = finalProgress.lessons[k], v = src.lessons[k];
@@ -2186,6 +2388,15 @@
                 Object.keys(src.srs || {}).forEach(function (k) { var curS = finalProgress.srs[k], vS = src.srs[k];
                   if (!curS || (vS.box || 0) > (curS.box || 0)) finalProgress.srs[k] = vS; });
                 Object.keys(src.daily || {}).forEach(function (k) { finalProgress.daily[k] = true; });
+                Object.keys(src.dailyProgress || {}).forEach(function (k) {
+                  var merged = finalProgress.dailyProgress[k] || [];
+                  (src.dailyProgress[k] || []).forEach(function (cid) { if (merged.indexOf(cid) < 0) merged.push(cid); });
+                  finalProgress.dailyProgress[k] = merged.slice(0, 5);
+                });
+                Object.keys(src.writing || {}).forEach(function (k) {
+                  var curW = finalProgress.writing[k], vW = src.writing[k];
+                  if (!curW || (vW.attempts || 0) > (curW.attempts || 0)) finalProgress.writing[k] = vW;
+                });
                 Object.keys(src.activities || {}).forEach(function (k) {
                   var curA = finalProgress.activities[k], vA = src.activities[k];
                   if (!curA || (vA.best != null && (curA.best == null || vA.best > curA.best))) finalProgress.activities[k] = vA;
@@ -2245,10 +2456,48 @@
     <script>
 
       var swRegistration = null;
+      var updateBtn = document.getElementById('update-app-btn');
+      // Must match APP_CACHE in sw.js. The update button stays hidden
+      // after a successful update and reappears only when the published
+      // service-worker version differs from this build, or a worker is
+      // already waiting to activate.
+      var APP_SW_CACHE = 'es-so-app-v7';
+      function showUpdateButton() { if (updateBtn) updateBtn.hidden = false; }
+      function hideUpdateButton() { if (updateBtn) updateBtn.hidden = true; }
+      function checkForAppUpdate() {
+        return fetch('./sw.js?update-check=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { if (!r.ok) throw new Error('sw check ' + r.status); return r.text(); })
+          .then(function (text) {
+            var match = text.match(/es-so-app-v\d+/);
+            if (match && match[0] !== APP_SW_CACHE) showUpdateButton();
+            else hideUpdateButton();
+          })
+          .catch(function () {
+            // Offline or check failed: no actionable update to offer.
+            if (!swRegistration || !swRegistration.waiting) hideUpdateButton();
+          });
+      }
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('./sw.js').then(function (reg) { swRegistration = reg; }).catch(function () {});
+          navigator.serviceWorker.register('./sw.js').then(function (reg) {
+            swRegistration = reg;
+            if (reg.waiting) showUpdateButton();
+            reg.addEventListener('updatefound', function () {
+              var worker = reg.installing;
+              if (!worker) return;
+              worker.addEventListener('statechange', function () {
+                if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdateButton();
+              });
+            });
+            return reg.update().catch(function () {});
+          }).then(checkForAppUpdate).catch(checkForAppUpdate);
         });
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') checkForAppUpdate();
+        });
+        setInterval(checkForAppUpdate, 60 * 60 * 1000);
+      } else {
+        window.addEventListener('load', checkForAppUpdate);
       }
       document.getElementById('update-app-btn').addEventListener('click', function () {
         var btn = this;
@@ -2258,6 +2507,7 @@
         btn.textContent = 'جاري التحديث…';
         function fail(msg) {
           btn.disabled = false;
+          btn.hidden = false;
           btn.textContent = oldText;
           if (window.showToast) showToast(msg);
           else btn.textContent = 'تعذر التحديث — النسخة الحالية شغالة';
