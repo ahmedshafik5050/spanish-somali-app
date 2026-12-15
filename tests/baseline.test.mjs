@@ -483,13 +483,17 @@ test('update loop regression: new SW installs fresh shell, never poisoned by old
 test('PWA manifest/icons/persist and dark-mode on-color contrast', () => {
   const man = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
   assert.equal(man.id, './');
-  assert.ok(man.icons.some(i => i.src === 'icon-192.png' && i.purpose === 'any' && i.type === 'image/png'));
-  assert.ok(man.icons.some(i => i.src === 'icon-512.png' && i.purpose === 'any' && i.type === 'image/png'));
-  assert.ok(man.icons.some(i => i.src === 'icon.svg'), 'SVG icon kept');
-  for (const f of ['icon-180.png', 'icon-192.png', 'icon-512.png']) {
-    assert.ok(fs.existsSync(path.join(root, f)), f + ' exists locally');
+  // Clean-clone truth: PNG icons are not in the repo (UTF-8-only push),
+  // so no manifest/HTML reference may point at a missing PNG.
+  assert.ok(man.icons.length >= 3 && man.icons.every(i => i.src === 'icon.svg'));
+  assert.ok(man.icons.some(i => i.sizes === '192x192' && i.purpose === 'any'));
+  assert.ok(man.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'));
+  assert.doesNotMatch(html, /icon-\d+\.png/);
+  assert.match(html, /rel="apple-touch-icon" sizes="180x180" href="icon\.svg"/);
+  for (const i of man.icons) assert.ok(fs.existsSync(path.join(root, i.src)), i.src + ' exists in repo');
+  for (const ref of [...html.matchAll(/(?:href|src)="(?!https?:|data:|#)([^"]+)"/g)].map(m => m[1])) {
+    assert.ok(fs.existsSync(path.join(root, ref.split('?')[0])), 'referenced asset exists: ' + ref);
   }
-  assert.match(html, /rel="apple-touch-icon" sizes="180x180" href="icon-180\.png"/);
   assert.match(html, /navigator\.storage\.persist\(\)/);
   // White text only on light-mode colors; dark mode uses dark text.
   assert.match(html, /--on-color: #ffffff;/);
@@ -519,7 +523,7 @@ test('SW install is atomic: shell failure rejects, optional failure does not', a
       match: async () => undefined };
     const fetchMock = async url => {
       const u = String(url);
-      assert.match(u, /update-check=es-so-app-v20-\d+/, 'timestamped marker');
+      assert.match(u, /update-check=es-so-app-v21-\d+/, 'timestamped marker');
       if (u.startsWith(failUrl)) return { ok: false, status: 500, text: async () => 'err', clone() { return this; } };
       return { ok: true, text: async () => 'FRESH', clone() { return this; } };
     };
@@ -546,11 +550,11 @@ test('update flow: numeric compare, waiting worker offline, stale shell refused'
   let swText = "const APP_CACHE = 'es-so-app-v9';";
   const a = loadApp({ fetch: async url => ({ ok: true, text: async () => swText, json: async () => ({}) }) });
   await a.run('checkForAppUpdate()');
-  assert.equal(a.els['update-app-btn'].hidden, true, 'v9 is not newer than v20');
-  swText = "const APP_CACHE = 'es-so-app-v21';";
+  assert.equal(a.els['update-app-btn'].hidden, true, 'v9 is not newer than v21');
+  swText = "const APP_CACHE = 'es-so-app-v22';";
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, false);
-  assert.match(a.els['update-notice-text'].textContent, /v21/);
+  assert.match(a.els['update-notice-text'].textContent, /v22/);
   // Waiting worker: button stays even if the check then fails (offline).
   const b = loadApp({ fetch: async () => { throw new Error('offline'); } });
   b.run('swRegistration = { waiting: { postMessage() {} } };');
@@ -766,4 +770,83 @@ test('English leaks fixed; generated badge; audio counter range; share restore',
   assert.match(html, /shareBtn\.textContent = UI_LANG === "en" \? "🔗 Share link" : "🔗 مشاركة الرابط";/);
   assert.match(html, /btn\.textContent = enUI \? 'Updating…' : 'جاري التحديث…';/);
   assert.match(html, /enHelp[\s\S]{0,200}To install: tap the Chrome menu/);
+});
+
+
+test('P0: failed Spanish recording errors with retry, never generated fallback', () => {
+  const startPlay = html.slice(html.indexOf('function startPlay'), html.indexOf('/* ================= shared bits'));
+  assert.doesNotMatch(startPlay.slice(startPlay.indexOf('var retry')), /speakText/);
+  assert.match(startPlay, /notifyAudioError\(retry\)/);
+  assert.match(html, /audio\.recordingError/);
+  assert.match(html, /audio\.retry/);
+});
+
+test('mic privacy: disclosure, explicit consent, on-device preference, no storage', () => {
+  const a = loadApp({ confirms: [false] });
+  a.run('startPronunciation("es","Hola")');
+  assert.equal(a.run('loadSettings().micConsent'), false);
+  assert.match(html, /mic\.privacy/);
+  assert.match(html, /processLocally = true/);
+  assert.match(html, /does not store your recordings/);
+  assert.doesNotMatch(html, /MediaRecorder/);
+});
+
+test('storage fallback warns immediately, distinguishes session, offers export', () => {
+  const failingLocal = { getItem: () => null, setItem: () => { throw new Error('quota'); }, removeItem() {} };
+  const a = loadApp({ local: failingLocal });
+  a.run('progress.known["es:es-1-1"]=true; saveProgress();');
+  assert.equal(a.run('progressStorageMode'), 'session');
+  assert.match(html, /storage\.sessionWarning/);
+  assert.match(html, /storage\.exportNow/);
+  a.run('view={name:"home"}; render(false);');
+  assert.match(a.app.innerHTML, /progress-storage-status/);
+  assert.match(a.app.innerHTML, /مؤقت لجلسة المتصفح فقط/);
+});
+
+test('el agua, pronunciation consistency, Somali label and audio provenance', () => {
+  assert.match(html, /agua مؤنثة، لكنها تأخذ el في المفرد لأنها تبدأ بـa مشددة \(el agua\)/);
+  assert.match(html, /el agua fría/);
+  assert.match(html, /las aguas/);
+  assert.match(html, /agua is feminine, but it takes el in the singular/);
+  assert.match(html, /English guide uses seseo/);
+  assert.match(html, /recordings’ dialect is not documented/);
+  assert.match(html, /pron\.approx/);
+  assert.match(html, /somali\.unreviewed/);
+  const doc = fs.readFileSync(path.join(root, 'AUDIO-SOURCES.md'), 'utf8');
+  for (const id of ['so-009', 'so-045', 'so-047', 'so-049']) {
+    assert.match(doc, new RegExp('\\| ' + id + ' \\|[^\\n]*unverified'));
+  }
+  assert.equal((doc.match(/^\| (?:es|so)-\d{3} \|/gm) || []).length >= 240, true);
+  assert.match(html, /الكلمات 9 و45 و47 و49/);
+});
+
+test('merge semantics keep stats; daily is retrieval not listening; lang/dir; headers; stable keys', () => {
+  const a = loadApp();
+  const merged = JSON.parse(a.run(`JSON.stringify(mergeProgress(
+    {lessons:{"es:es-1":{score:3,total:5,done:true}},known:{},activities:{"listening:es":{best:8,last:8,total:10,attempts:2,updatedAt:"2026-01-01"}},
+     srs:{"es:es-1-1":{box:2,due:"2026-01-02"}},daily:{},dailyProgress:{"2026-01-01:es":["es-1-1"]},
+     dailyChoices:{"2026-01-01:es":{"es-1-1":"wrong:es-1-2"}},writing:{es:{attempts:9,correct:2}},updatedAt:"2026-01-01"},
+    {lessons:{"es:es-1":{score:5,total:5}},known:{},activities:{"listening:es":{best:6,last:6,total:10,attempts:7,updatedAt:"2026-01-02"}},
+     srs:{"es:es-1-1":{box:2,due:"2026-01-05"}},daily:{},dailyProgress:{"2026-01-01:es":["es-1-2"]},
+     dailyChoices:{"2026-01-01:es":{"es-1-1":"correct"}},writing:{es:{attempts:4,correct:4}},updatedAt:"2026-01-02"}))`));
+  assert.equal(merged.lessons['es:es-1'].score, 5);
+  assert.equal(merged.lessons['es:es-1'].done, true);
+  assert.equal(merged.activities['listening:es'].best, 8);
+  assert.equal(merged.activities['listening:es'].attempts, 7);
+  assert.equal(merged.activities['listening:es'].last, 6);
+  assert.equal(merged.writing.es.attempts, 9);
+  assert.equal(merged.writing.es.correct, 4);
+  assert.equal(merged.srs['es:es-1-1'].due, '2026-01-05');
+  assert.deepEqual(merged.dailyProgress['2026-01-01:es'], ['es-1-1', 'es-1-2']);
+  assert.equal(merged.dailyChoices['2026-01-01:es']['es-1-1'], 'correct');
+  assert.match(html, /مش اختبار استماع/);
+  assert.match(html, /not a listening test/);
+  assert.match(html, /class="tgt" lang=/);
+  assert.match(html, /setAttribute\("lang", view\.track\)/);
+  const headers = fs.readFileSync(path.join(root, '_headers'), 'utf8');
+  assert.match(headers, /Content-Security-Policy:/);
+  assert.match(headers, /Permissions-Policy: microphone=\(self\)/);
+  assert.match(headers, /X-Content-Type-Options: nosniff/);
+  for (const k of ['home.settingsTitle', 'home.export', 'lessons.title', 'lessons.choose', 'storage.session'])
+    assert.ok(html.includes('"' + k + '"'), k);
 });
