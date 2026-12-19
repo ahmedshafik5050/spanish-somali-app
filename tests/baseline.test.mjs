@@ -523,7 +523,7 @@ test('SW install is atomic: shell failure rejects, optional failure does not', a
       match: async () => undefined };
     const fetchMock = async url => {
       const u = String(url);
-      assert.match(u, /update-check=es-so-app-v21-\d+/, 'timestamped marker');
+      assert.match(u, /update-check=es-so-app-v22-\d+/, 'timestamped marker');
       if (u.startsWith(failUrl)) return { ok: false, status: 500, text: async () => 'err', clone() { return this; } };
       return { ok: true, text: async () => 'FRESH', clone() { return this; } };
     };
@@ -550,11 +550,11 @@ test('update flow: numeric compare, waiting worker offline, stale shell refused'
   let swText = "const APP_CACHE = 'es-so-app-v9';";
   const a = loadApp({ fetch: async url => ({ ok: true, text: async () => swText, json: async () => ({}) }) });
   await a.run('checkForAppUpdate()');
-  assert.equal(a.els['update-app-btn'].hidden, true, 'v9 is not newer than v21');
-  swText = "const APP_CACHE = 'es-so-app-v22';";
+  assert.equal(a.els['update-app-btn'].hidden, true, 'v9 is not newer than v22');
+  swText = "const APP_CACHE = 'es-so-app-v23';";
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, false);
-  assert.match(a.els['update-notice-text'].textContent, /v22/);
+  assert.match(a.els['update-notice-text'].textContent, /v23/);
   // Waiting worker: button stays even if the check then fails (offline).
   const b = loadApp({ fetch: async () => { throw new Error('offline'); } });
   b.run('swRegistration = { waiting: { postMessage() {} } };');

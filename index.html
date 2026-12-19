@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark light" />
+    <script>try{var _t=JSON.parse(localStorage.getItem("lang-settings-v1")||"{}").theme;document.documentElement.dataset.theme=(_t==="light"?"light":"dark");}catch(e){document.documentElement.dataset.theme="dark";}</script>
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="icon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
@@ -24,7 +25,24 @@
     <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
     <style>
       :root {
-        color-scheme: light dark;
+        color-scheme: dark;
+        --bg: #171310;
+        --surface: #221d18;
+        --surface-alt: #2b241d;
+        --text: #f5efe6;
+        --dim: #b3a696;
+        --border: #3a322a;
+        --es: #fb923c;
+        --es-soft: #38220f;
+        --so: #2dd4bf;
+        --so-soft: #0f2f2b;
+        --good: #4ade80;
+        --bad: #f87171;
+        --on-color: #171310;
+        --font: "Noto Kufi Arabic", system-ui, sans-serif;
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
         --bg: #faf7f2;
         --surface: #ffffff;
         --surface-alt: #f3ede3;
@@ -38,24 +56,6 @@
         --good: #15803d;
         --bad: #b91c1c;
         --on-color: #ffffff;
-        --font: "Noto Kufi Arabic", system-ui, sans-serif;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #171310;
-          --surface: #221d18;
-          --surface-alt: #2b241d;
-          --text: #f5efe6;
-          --dim: #b3a696;
-          --border: #3a322a;
-          --es: #fb923c;
-          --es-soft: #38220f;
-          --so: #2dd4bf;
-          --so-soft: #0f2f2b;
-          --good: #4ade80;
-          --bad: #f87171;
-          --on-color: #171310;
-        }
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; }
@@ -829,6 +829,8 @@
                          "Microphone privacy: this app does not store your recordings or send them to its own server. Speech recognition is done by your browser, and some browsers may process audio online. We will prefer on-device recognition when the browser offers it. OK = allow practice even if the browser processes audio remotely. Cancel = disable microphone practice."],
         "mic.disabled": ["تمرين الميكروفون معطّل باختيارك. دوس زر الميكروفون تاني لو عايز تراجع الموافقة.", "Microphone practice is disabled by your choice. Tap the microphone again if you want to review consent."],
         "home.settingsTitle": ["⏰ التذكير والتقدم ودون اتصال", "⏰ Reminders, progress & offline"],
+        "home.themeLight": ["☀️ الوضع النهاري", "☀️ Light mode"],
+        "home.themeDark": ["🌙 الوضع الليلي", "🌙 Dark mode"],
         "home.export": ["⬇️ تصدير التقدم", "⬇️ Export progress"],
         "home.import": ["⬆️ استيراد التقدم", "⬆️ Import progress"],
         "lessons.title": ["📚 ابدأ الدروس", "📚 Start the lessons"],
@@ -1492,6 +1494,7 @@
           if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
           var clean = {};
           if (parsed.uiLang === "ar" || parsed.uiLang === "en") clean.uiLang = parsed.uiLang;
+          if (parsed.theme === "light" || parsed.theme === "dark") clean.theme = parsed.theme;
           if (typeof parsed.reminderEnabled === "boolean") clean.reminderEnabled = parsed.reminderEnabled;
           if (typeof parsed.reminderTime === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(parsed.reminderTime)) {
             clean.reminderTime = parsed.reminderTime;
@@ -1886,6 +1889,7 @@
           '<p class="note" id="offline-audio-status">الأصوات اللي تسمعها تتحفظ على الجهاز، وتقدر تنزّل أصوات كل موضوع دفعة واحدة من صفحة اللغة أو الدرس.</p>' +
           '<p class="note" id="progress-storage-status">' + esc(t("storage." + progressStorageMode)) + '</p>' +
           '<p class="note">التقدم يتحفظ محليًا على الجهاز تلقائيًا. الحفظ السحابي بحساب يحتاج خدمة حسابات/خادمًا وقرارك؛ لحد ما يتوفر، صدّر نسخة واستوردها على أي جهاز.</p>' +
+          '<button type="button" class="tool-btn" data-toggle-theme="1" aria-pressed="' + (document.documentElement.dataset.theme === "light" ? "true" : "false") + '">' + esc(t(document.documentElement.dataset.theme === "light" ? "home.themeDark" : "home.themeLight")) + '</button>' +
           '<button type="button" class="tool-btn" data-export-progress="1">' + esc(t("home.export")) + '</button>' +
           '<label class="tool-btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">' + esc(t("home.import")) + '<input type="file" accept="application/json,.json" data-import-progress="1" class="sr-only"></label>' +
           '</div></section>' +
@@ -3359,6 +3363,14 @@
           showToast("اتوقف التذكير اليومي.");
           render(false); return;
         }
+        if (closest("[data-toggle-theme]")) {
+          var nextTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+          document.documentElement.dataset.theme = nextTheme;
+          var stT = loadSettings(); stT.theme = nextTheme; saveSettings(stT);
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) metaTheme.setAttribute("content", nextTheme === "light" ? "#0f766e" : "#171310");
+          render(false); return;
+        }
         if (closest("[data-export-progress]")) { exportProgress(); return; }
         var exWord = closest("[data-exercise-word]");
         if (exWord && exercises) { var eq = exercises.questions[exercises.idx]; if (eq && !eq.done) { eq.chosen.push(parseInt(exWord.getAttribute("data-exercise-word"), 10)); render(false); } return; }
@@ -3592,7 +3604,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'es-so-app-v21';
+      var APP_SW_CACHE = 'es-so-app-v22';
       // The update button occupies the install button's slot: it appears
       // there only when a genuinely newer version exists, and after the
       // update + reload it hides again and the install button returns
