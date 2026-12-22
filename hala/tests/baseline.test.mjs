@@ -519,7 +519,7 @@ test('SW install is atomic: shell failure rejects, optional failure does not', a
       match: async () => undefined };
     const fetchMock = async url => {
       const u = String(url);
-      assert.match(u, /update-check=hala-app-v9-\d+/, 'timestamped marker');
+      assert.match(u, /update-check=hala-app-v10-\d+/, 'timestamped marker');
       if (u.startsWith(failUrl)) return { ok: false, status: 500, text: async () => 'err', clone() { return this; } };
       return { ok: true, text: async () => 'FRESH', clone() { return this; } };
     };
@@ -911,7 +911,7 @@ test('review P2: mic consent withdraw, home lang/dir, reduced motion, APP_URL, v
   const pageVer = html.match(/APP_SW_CACHE = '(hala-app-v\d+)'/)[1];
   const swVer = sw.match(/APP_CACHE = '(hala-app-v\d+)'/)[1];
   assert.equal(pageVer, swVer);
-  assert.equal(pageVer, 'hala-app-v9');
+  assert.equal(pageVer, 'hala-app-v10');
 });
 
 test('A1 expansion: 12 new lessons, grammar/dialogues/situations, gTTS audio packs', () => {
@@ -1097,4 +1097,96 @@ test('v9 dialogues & listening: 10 new dialogues, listening, dictation, shadowin
   a.run('view={name:"extra",track:"es",mode:"listenlab"}; initExtra("es","listenlab"); render(false);');
   assert.match(a.app.innerHTML, /Listening comprehension/);
   assert.match(a.app.innerHTML, /Dictation/);
+});
+
+test('v10 skills: speaking, writing, reading, sentence building, cumulative exam', () => {
+  const a = loadApp();
+  assert.equal(a.run('EXTRA.es.speaking.length'), 10);
+  assert.equal(a.run('EXTRA.es.writingTasks.length'), 8);
+  assert.equal(a.run('EXTRA.es.reading.length'), 10);
+  assert.equal(a.run('EXTRA.es.sentenceBuild.length'), 12);
+  for (const p of JSON.parse(a.run('JSON.stringify(EXTRA.es.speaking)'))) {
+    assert.ok(p.id && p.t[0] && p.t[1] && p.q.length >= 4 && p.ph.length >= 5 && p.ck.length >= 3, p.id);
+  }
+  for (const w of JSON.parse(a.run('JSON.stringify(EXTRA.es.writingTasks)'))) {
+    assert.ok(w.id && w.t[0] && w.t[1] && w.p[0] && w.p[1] && w.st.length >= 4 && w.wb.length >= 5 && w.model && w.goal >= 4, w.id);
+  }
+  for (const r of JSON.parse(a.run('JSON.stringify(EXTRA.es.reading)'))) {
+    assert.ok(r.id && r.text && r.gl.length >= 3 && r.qs.length === 3, r.id);
+    for (const q of r.qs) {
+      assert.equal(q[2].length, q[3].length, r.id);
+      assert.ok(q[4] >= 0 && q[4] < q[2].length, r.id);
+      assert.ok(q[0] && q[1] && q[5] && q[6], r.id);
+    }
+  }
+  // skills mode renders all four tabs (Arabic)
+  a.run('view={name:"extra",track:"es",mode:"skills"}; initExtra("es","skills"); render(false);');
+  assert.match(a.app.innerHTML, /الكلام والكتابة والقراءة/);
+  assert.match(a.app.innerHTML, /اتكلم عن نفسك/);
+  assert.match(a.app.innerHTML, /data-skill-speak/);
+  assert.match(a.app.innerHTML, /skills-transcript/);
+  a.run('skillState().tab="write"; render(false);');
+  assert.match(a.app.innerHTML, /عرّف بنفسك/);
+  assert.match(a.app.innerHTML, /skill-write-text/);
+  assert.match(a.app.innerHTML, /رتّب الجملة/);
+  a.run('skillState().tab="read"; render(false);');
+  assert.match(a.app.innerHTML, /إعلان المكتبة/);
+  assert.match(a.app.innerHTML, /Biblioteca Municipal/);
+  assert.match(a.app.innerHTML, /كلمات صعبة/);
+  // reading answer records best score
+  a.run('skillState().rdIdx=0; skillState().rdAnswers={}; render(false);');
+  a.click({ '[data-skill-rd-answer]': a.btn({ 'data-skill-rd-answer': '0:1' }) });
+  a.click({ '[data-skill-rd-answer]': a.btn({ 'data-skill-rd-answer': '1:1' }) });
+  a.click({ '[data-skill-rd-answer]': a.btn({ 'data-skill-rd-answer': '2:0' }) });
+  assert.equal(a.run('progress.skills.reading["rd-notice"]'), 3);
+  // sentence building: pick words in correct order and check
+  a.run('skillState().tab="write"; skillState().buildIdx=0; skillState().buildPicked=[]; skillState().buildCounted=false; skillState().buildScore=0; skillState().buildTotal=0; render(false);');
+  const nWords = a.run('EXTRA.es.sentenceBuild[0][2].replace(/[.]/g,"").split(/\\s+/).length');
+  for (let i = 0; i < nWords; i++)
+    a.click({ '[data-skill-build-word]': a.btn({ 'data-skill-build-word': String(i) }) });
+  a.click({ '[data-skill-build-check]': a.btn({ 'data-skill-build-check': '1' }) });
+  assert.equal(a.run('skillState().buildScore'), 1);
+  // cumulative exam: 20 mixed questions, full run saves progress
+  const secs = JSON.parse(a.run('JSON.stringify(buildExam("es").map(q=>q.sec))'));
+  assert.equal(secs.length, 20);
+  for (const sec of ['مفردات','قواعد','تصريف أفعال','استماع','قراءة'])
+    assert.ok(secs.includes(sec), sec);
+  a.run('skillState().tab="exam"; render(false);');
+  assert.match(a.app.innerHTML, /اختبار تراكمي/);
+  a.click({ '[data-skill-exam-start]': a.btn({ 'data-skill-exam-start': '1' }) });
+  assert.equal(a.run('skillState().exam.qs.length'), 20);
+  for (let i = 0; i < 20; i++) {
+    const ans = a.run('skillState().exam.qs[skillState().exam.idx].answer');
+    a.click({ '[data-skill-exam-answer]': a.btn({ 'data-skill-exam-answer': String(ans) }) });
+    a.click({ '[data-skill-exam-next]': a.btn({ 'data-skill-exam-next': '1' }) });
+  }
+  assert.equal(a.run('skillState().exam.done'), true);
+  assert.equal(a.run('skillState().exam.score'), 20);
+  assert.equal(a.run('progress.exam.attempts'), 1);
+  assert.equal(a.run('progress.exam.best'), 20);
+  assert.match(a.app.innerHTML, /نتيجتك: 20 \/ 20/);
+  // progress validator + merge keep skills/exam, clamp bad numbers
+  const cleaned = JSON.parse(a.run('JSON.stringify(cleanProgressData({lessons:{},known:{},skills:{speaking:{"sp-yourself":true,"Bad ID":true},writing:{},reading:{"rd-menu":3,"rd-x":99}},exam:{attempts:2,best:25,last:18,total:20}},false))'));
+  assert.deepEqual(cleaned.skills.speaking, { 'sp-yourself': true });
+  assert.deepEqual(cleaned.skills.reading, { 'rd-menu': 3 });
+  assert.equal(cleaned.exam.best, 20);
+  const merged = JSON.parse(a.run('JSON.stringify(mergeProgress({skills:{speaking:{"sp-family":true},writing:{},reading:{"rd-menu":2}},exam:{attempts:1,best:12,last:12,total:20,updatedAt:"2026-12-20"}},{skills:{speaking:{},writing:{"wr-intro":true},reading:{"rd-menu":3}},exam:{attempts:3,best:17,last:15,total:20,updatedAt:"2026-12-22"}}))'));
+  assert.equal(merged.skills.speaking['sp-family'], true);
+  assert.equal(merged.skills.writing['wr-intro'], true);
+  assert.equal(merged.skills.reading['rd-menu'], 3);
+  assert.equal(merged.exam.attempts, 3);
+  assert.equal(merged.exam.best, 17);
+  assert.equal(merged.exam.last, 15);
+  // English UI for the whole section
+  a.run('setUILang("en"); view={name:"extra",track:"es",mode:"skills"}; initExtra("es","skills"); render(false);');
+  assert.match(a.app.innerHTML, /Talk about yourself/);
+  assert.match(a.app.innerHTML, /Cumulative test/);
+  a.run('skillState().tab="read"; render(false);');
+  assert.match(a.app.innerHTML, /Library notice/);
+  assert.match(a.app.innerHTML, /Glossary/);
+  a.run('skillState().tab="exam"; skillState().exam=null; render(false);');
+  assert.match(a.app.innerHTML, /Cumulative A1 test/);
+  const enSecs = JSON.parse(a.run('JSON.stringify(buildExam("es").map(q=>q.sec))'));
+  for (const sec of ['Vocabulary','Grammar','Verb conjugation','Listening','Reading'])
+    assert.ok(enSecs.includes(sec), sec);
 });

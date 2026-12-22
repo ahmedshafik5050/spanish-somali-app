@@ -538,7 +538,7 @@
         function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
         function bad(msg) { if (strict) throw new Error(msg); }
         var empty = { lessons: {}, known: {}, activities: {}, srs: {}, daily: {},
-                      dailyProgress: {}, dailyChoices: {}, writing: {}, verbs: {}, listening: {}, updatedAt: null };
+                      dailyProgress: {}, dailyChoices: {}, writing: {}, verbs: {}, listening: {}, skills: {}, exam: {}, updatedAt: null };
         if (!isObj(p)) { bad("bad progress"); return empty; }
         if (strict && (!isObj(p.lessons) || !isObj(p.known))) throw new Error("bad progress");
         if (strict && p.activities != null && !isObj(p.activities)) throw new Error("bad activities");
@@ -548,7 +548,7 @@
           l.vocab.concat(l.phrases).forEach(function (c) { validCards[t.id + ":" + c.id] = true; });
         }); });
         var out = { lessons: {}, known: {}, activities: {}, srs: {}, daily: {},
-                    dailyProgress: {}, dailyChoices: {}, writing: {}, verbs: {},
+                    dailyProgress: {}, dailyChoices: {}, writing: {}, verbs: {}, listening: {}, skills: {}, exam: {},
                     updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : null };
         if (isObj(p.lessons)) Object.keys(p.lessons).forEach(function (k) {
           var v = p.lessons[k];
@@ -687,12 +687,54 @@
             out.listening = cleanL;
           }
         }
+        if (p.skills != null) {
+          if (!isObj(p.skills)) bad("bad skills");
+          else {
+            var cleanS = { speaking: {}, writing: {}, reading: {} };
+            ["speaking", "writing"].forEach(function (k) {
+              if (p.skills[k] == null) return;
+              if (!isObj(p.skills[k])) { bad("bad skills " + k); return; }
+              Object.keys(p.skills[k]).slice(0, 100).forEach(function (id) {
+                if (!/^[a-z0-9-]{1,60}$/.test(id) || p.skills[k][id] !== true) { bad("bad skills entry"); return; }
+                cleanS[k][id] = true;
+              });
+            });
+            if (p.skills.reading != null) {
+              if (!isObj(p.skills.reading)) bad("bad skills reading");
+              else Object.keys(p.skills.reading).slice(0, 100).forEach(function (id) {
+                var n = Number(p.skills.reading[id]);
+                if (!/^[a-z0-9-]{1,60}$/.test(id) || !isFinite(n) || n < 0 || n > 20) { bad("bad skills reading entry"); return; }
+                cleanS.reading[id] = Math.floor(n);
+              });
+            }
+            out.skills = cleanS;
+          }
+        }
+        if (p.exam != null) {
+          if (!isObj(p.exam)) bad("bad exam");
+          else {
+            var eb = p.exam, cleanE = { attempts: 0, best: 0, last: 0, total: 20,
+              updatedAt: typeof eb.updatedAt === "string" ? eb.updatedAt : null };
+            ["attempts", "best", "last", "total"].forEach(function (f) {
+              var n = eb[f] == null ? cleanE[f] : Number(eb[f]);
+              if (!isFinite(n) || n < 0) { if (strict) throw new Error("bad exam numbers"); n = cleanE[f]; }
+              cleanE[f] = Math.floor(n);
+            });
+            if (cleanE.total <= 0) cleanE.total = 20;
+            if (cleanE.best > cleanE.total || cleanE.last > cleanE.total) {
+              if (strict) throw new Error("bad exam numbers");
+              cleanE.best = Math.min(cleanE.best, cleanE.total);
+              cleanE.last = Math.min(cleanE.last, cleanE.total);
+            }
+            out.exam = cleanE;
+          }
+        }
         return out;
       }
       var progressStorageMode = "local"; // local | session | none
       function loadProgress() {
         var empty = { lessons: {}, known: {}, activities: {}, srs: {}, daily: {},
-                      dailyProgress: {}, dailyChoices: {}, writing: {}, verbs: {}, listening: {}, updatedAt: null };
+                      dailyProgress: {}, dailyChoices: {}, writing: {}, verbs: {}, listening: {}, skills: {}, exam: {}, updatedAt: null };
         try {
           var raw = window.localStorage.getItem(PROGRESS_KEY);
           if (raw) { progressStorageMode = "local"; return cleanProgressData(JSON.parse(raw), false); }
@@ -738,7 +780,7 @@
          (later due date on ties); daily choices prefer a correct answer. */
       function mergeProgress(a, b) {
         var out = { lessons: {}, known: {}, activities: {}, srs: {}, daily: {},
-                    dailyProgress: {}, dailyChoices: {}, writing: {}, verbs: {}, listening: {}, updatedAt: null };
+                    dailyProgress: {}, dailyChoices: {}, writing: {}, verbs: {}, listening: {}, skills: { speaking: {}, writing: {}, reading: {} }, exam: {}, updatedAt: null };
         [a, b].forEach(function (src) {
           if (!src) return;
           if (src.updatedAt && (!out.updatedAt || src.updatedAt > out.updatedAt)) out.updatedAt = src.updatedAt;
@@ -803,6 +845,27 @@
             curL.bestStreak = Math.max(curL.bestStreak || 0, src.listening.bestStreak || 0);
             if (src.listening.updatedAt && (!curL.updatedAt || src.listening.updatedAt > curL.updatedAt)) curL.updatedAt = src.listening.updatedAt;
             out.listening = curL;
+          }
+          if (src.skills && typeof src.skills === "object") {
+            ["speaking", "writing"].forEach(function (k) {
+              Object.keys(src.skills[k] || {}).forEach(function (id) {
+                if (src.skills[k][id] === true) out.skills[k][id] = true;
+              });
+            });
+            Object.keys(src.skills.reading || {}).forEach(function (id) {
+              var n = Number(src.skills.reading[id]);
+              if (isFinite(n) && (out.skills.reading[id] == null || n > out.skills.reading[id])) out.skills.reading[id] = n;
+            });
+          }
+          if (src.exam && typeof src.exam === "object") {
+            var curE = out.exam && out.exam.attempts != null ? out.exam
+              : { attempts: 0, best: 0, last: 0, total: 20, updatedAt: null };
+            curE.attempts = Math.max(curE.attempts || 0, src.exam.attempts || 0);
+            curE.best = Math.max(curE.best || 0, src.exam.best || 0);
+            if (src.exam.updatedAt && (!curE.updatedAt || src.exam.updatedAt >= curE.updatedAt)) {
+              curE.last = src.exam.last || 0; curE.total = src.exam.total || 20; curE.updatedAt = src.exam.updatedAt;
+            }
+            out.exam = curE;
           }
         });
         return out;
@@ -1824,7 +1887,7 @@
       /* Free-speech A1 check: transcribe whatever the learner says,
          with NO fixed-sentence comparison. The transcript is approximate
          browser recognition, not a pronunciation grade. */
-      function startFreeSpeech() {
+      function startFreeSpeech(targetId) {
         var settings = loadSettings();
         if (settings.micConsent !== true) {
           var allowed = window.confirm(t("mic.privacy"));
@@ -1854,9 +1917,10 @@
             else interim += e.results[i][0].transcript;
           }
           var shown = (finalText + interim).trim();
-          var el = document.getElementById("a1-transcript");
+          var el = document.getElementById(targetId || "a1-transcript");
           if (el) el.textContent = shown;
           if (extraState && extraState.a1) extraState.a1.transcript = shown;
+          if (extraState) extraState.skillTranscript = shown;
         };
         rec.onerror = function (e) {
           if (activeRecognition === rec) activeRecognition = null;
@@ -2609,7 +2673,7 @@
         if (v.track !== "es") return null;
         var track = trackById(v.track);
         if (!track) return null;
-        if (v.name === "extra" && ["dialogues", "srs", "writing", "daily", "cert"].indexOf(v.mode) >= 0) {
+        if (v.name === "extra" && ["dialogues", "srs", "writing", "daily", "cert", "verbs", "listenlab", "a1check", "skills"].indexOf(v.mode) >= 0) {
           return { view: { name: "extra", track: v.track, mode: v.mode }, depth: depth };
         }
         if (v.name === "track") return { view: { name: "track", track: v.track }, depth: depth };
@@ -2846,13 +2910,174 @@
             ["Ellos ___ en casa. (estar)","están","está,estamos,están","مع ellos: están.","With ellos: están."]
           ],
           listening: [["Tome este jarabe tres veces al día.", "الدواء بيتاخد كام مرة في اليوم؟", "How many times a day is the medicine taken?", ["مرة واحدة", "مرتين", "تلات مرات"], ["Once", "Twice", "Three times"], 2, "mcq"], ["Su habitación es la doscientos cinco, en la segunda planta.", "الأوضة رقمها كام؟", "What is the room number?", ["205", "250", "502"], ["205", "250", "502"], 0, "mcq"], ["Son tres euros y medio en total.", "الإجمالي كام؟", "What is the total?", ["تلاتة يورو", "تلاتة يورو ونص", "أربعة يورو ونص"], ["Three euros", "Three euros fifty", "Four euros fifty"], 1, "mcq"], ["El tren sale a las nueve y cuarto, del andén tres.", "القطر بيطلع من رصيف كام؟", "Which platform does the train leave from?", ["رصيف اتنين", "رصيف تلاتة", "رصيف تسعة"], ["Platform two", "Platform three", "Platform nine"], 1, "mcq"], ["El viernes a las diez y media.", "الموعد امتى؟", "When is the appointment?", ["الخميس حداشر", "الجمعة عشرة ونص", "الجمعة حداشر"], ["Thursday at eleven", "Friday at ten thirty", "Friday at eleven"], 1, "mcq"], ["Soy de Egipto y vivo en Canadá.", "هي منين وعايشة فين؟", "Where is she from and where does she live?", ["من كندا وعايشة في مصر", "من مصر وعايشة في كندا", "من مصر وعايشة في إسبانيا"], ["From Canada, lives in Egypt", "From Egypt, lives in Canada", "From Egypt, lives in Spain"], 1, "mcq"], ["Mañana va a llover.", "بكرة الجو هيبقى إيه؟", "What will the weather be tomorrow?", ["مشمس", "هتمطر", "حر"], ["Sunny", "It will rain", "Hot"], 1, "mcq"], ["La reunión es a las cuatro en la sala grande.", "الاجتماع الساعة أربعة في القاعة الكبيرة.", "The meeting is at four in the big room.", ["صح", "غلط"], ["True", "False"], 0, "tf"], ["El desayuno es de siete a diez.", "الفطار من تمانية لعشرة.", "Breakfast is from eight to ten.", ["صح", "غلط"], ["True", "False"], 1, "tf"], ["Quiero un billete de ida y vuelta.", "أكمل: Quiero un billete de ___ y vuelta.", "Complete: Quiero un billete de ___ y vuelta.", ["ida", "casa", "tren"], ["ida", "casa", "tren"], 0, "fill"], ["Me duele la garganta.", "أكمل: Me duele la ___.", "Complete: Me duele la ___.", ["cabeza", "garganta", "mano"], ["cabeza", "garganta", "mano"], 1, "fill"], ["Trae a tu familia si quieres.", "أكمل: Trae a tu ___ si quieres.", "Complete: Trae a tu ___ si quieres.", ["familia", "casa", "cena"], ["familia", "casa", "cena"], 0, "fill"], ["No entiendo la palabra ventana.", "هو مش فاهم إيه؟", "What doesn't he understand?", ["الواجب", "كلمة ventana", "السؤال"], ["The homework", "The word ventana", "The question"], 1, "mcq"], ["Vuelvo el domingo.", "هيرجع امتى؟", "When does he come back?", ["السبت", "الحد", "الجمعة"], ["Saturday", "Sunday", "Friday"], 1, "mcq"], ["En invierno hace mucho viento.", "في الشتا فيه هوا كتير.", "In winter it is very windy.", ["صح", "غلط"], ["True", "False"], 0, "tf"], ["Lo termino antes de las tres.", "أكمل: Lo termino ___ de las tres.", "Complete: Lo termino ___ de las tres.", ["antes", "después", "cerca"], ["antes", "después", "cerca"], 0, "fill"], ["¿A cuánto están las naranjas?", "هو بيسأل عن إيه؟", "What is he asking about?", ["مكان البرتقان", "سعر البرتقان", "طعم البرتقان"], ["Where the oranges are", "The price of the oranges", "The taste of the oranges"], 1, "mcq"], ["Yo preparo la cena.", "مين هيجهز العشا؟", "Who will prepare dinner?", ["أحمد", "سارة", "العيلة"], ["Ahmed", "Sara", "The family"], 1, "mcq"]],
-          dictation: ["Necesito algo para la tos.", "Tengo una reserva a nombre de Ahmed.", "Quiero un kilo de naranjas.", "El tren sale a las nueve y cuarto.", "Quiero pedir una cita con la doctora.", "Te presento a mi mujer.", "Mañana va a llover.", "La reunión es a las cuatro.", "No entiendo la palabra ventana.", "El sábado es mi cumpleaños.", "¿A qué hora es el desayuno?", "Medio kilo de tomates también."]
+          dictation: ["Necesito algo para la tos.", "Tengo una reserva a nombre de Ahmed.", "Quiero un kilo de naranjas.", "El tren sale a las nueve y cuarto.", "Quiero pedir una cita con la doctora.", "Te presento a mi mujer.", "Mañana va a llover.", "La reunión es a las cuatro.", "No entiendo la palabra ventana.", "El sábado es mi cumpleaños.", "¿A qué hora es el desayuno?", "Medio kilo de tomates también."],
+          speaking: [
+            { id:"sp-yourself", t:["اتكلم عن نفسك","Talk about yourself"],
+              q:[["اسمك إيه وعندك كام سنة؟","What is your name and how old are you?"],["إنت منين وساكن فين؟","Where are you from and where do you live?"],["بتشتغل إيه أو بتدرس إيه؟","What is your job or what do you study?"],["بتتكلم لغات إيه؟","Which languages do you speak?"]],
+              ph:["Me llamo… y tengo … años.","Soy de Egipto y vivo en Alejandría.","Trabajo en una oficina.","Hablo árabe y un poco de español.","En mi tiempo libre me gusta…"],
+              ck:[["قلت اسمك وعمرك وبلدك","You said your name, age and country"],["قلت شغلك أو دراستك","You said your job or studies"],["اتكلمت ٤ جمل على الأقل من غير ما تقرأ","You spoke at least 4 sentences without reading"]] },
+            { id:"sp-family", t:["اتكلم عن عيلتك","Talk about your family"],
+              q:[["عيلتك كبيرة ولا صغيرة؟","Is your family big or small?"],["عندك إخوات؟ كام؟","Do you have brothers or sisters? How many?"],["والدك ووالدتك بيشتغلوا إيه؟","What do your parents do?"],["بتعملوا إيه مع بعض يوم الجمعة؟","What do you do together on Fridays?"]],
+              ph:["Mi familia es grande.","Tengo un hermano y dos hermanas.","Mi padre es profesor y mi madre es ama de casa.","Los viernes comemos juntos en casa.","Quiero mucho a mi familia."],
+              ck:[["وصفت حجم العيلة وعدد الإخوات","You described the family size and siblings"],["قلت شغل حد من العيلة","You said a family member's job"],["استخدمت mi / tu / su صح","You used mi / tu / su correctly"]] },
+            { id:"sp-routine", t:["روتينك اليومي","Your daily routine"],
+              q:[["بتصحى الساعة كام؟","What time do you get up?"],["بتفطر إيه؟","What do you have for breakfast?"],["بتروح الشغل أو الجامعة إزاي؟","How do you get to work or university?"],["بتنام الساعة كام؟","What time do you go to bed?"]],
+              ph:["Me levanto a las siete.","Desayuno pan con queso y té.","Voy al trabajo en autobús.","Trabajo de nueve a cinco.","Me acuesto a las once."],
+              ck:[["قلت ٣ مواعيد بالساعة","You gave 3 times with the clock"],["استخدمت أفعال انعكاسية (me levanto…)","You used reflexive verbs (me levanto…)"],["رتبت اليوم من الصبح لليل","You ordered the day from morning to night"]] },
+            { id:"sp-hobbies", t:["هواياتك ووقت فراغك","Your hobbies and free time"],
+              q:[["بتحب تعمل إيه في وقت فراغك؟","What do you like doing in your free time?"],["بتلعب رياضة؟","Do you play any sport?"],["بتحب الموسيقى ولا الأفلام أكتر؟","Do you prefer music or films?"],["بتعمل ده مع مين؟","Who do you do it with?"]],
+              ph:["Me gusta jugar al fútbol.","Me encanta la música.","No me gusta correr.","Los fines de semana veo películas con mis amigos.","Prefiero leer en casa."],
+              ck:[["استخدمت me gusta / me encanta / no me gusta","You used me gusta / me encanta / no me gusta"],["قلت بتعمل الهواية إمتى ومع مين","You said when and with whom"],["قارنت بين حاجتين بـ prefiero","You compared two things with prefiero"]] },
+            { id:"sp-city", t:["مدينتك وحيّك","Your city and neighbourhood"],
+              q:[["ساكن في مدينة إيه؟","Which city do you live in?"],["مدينتك كبيرة ولا صغيرة؟","Is your city big or small?"],["إيه الأماكن القريبة من بيتك؟","What places are near your home?"],["بتحب مدينتك ليه؟","Why do you like your city?"]],
+              ph:["Vivo en Alejandría, cerca del mar.","Es una ciudad grande y bonita.","Cerca de mi casa hay un mercado y una mezquita.","Hay muchos cafés y tiendas.","Me gusta porque la gente es amable."],
+              ck:[["استخدمت hay لوصف الأماكن","You used hay to describe places"],["استخدمت cerca de / lejos de","You used cerca de / lejos de"],["قلت سبب بـ porque","You gave a reason with porque"]] },
+            { id:"sp-plans", t:["خطط الويك إند","Weekend plans"],
+              q:[["هتعمل إيه يوم الجمعة؟","What are you going to do on Friday?"],["هتقابل مين؟","Who are you going to meet?"],["هتروح فين؟","Where are you going to go?"],["الجو هيبقى عامل إزاي؟","What will the weather be like?"]],
+              ph:["El viernes voy a visitar a mi familia.","Voy a comer con mis amigos.","El sábado voy a descansar en casa.","Si hace buen tiempo, voy a pasear.","No voy a trabajar este fin de semana."],
+              ck:[["استخدمت voy a + مصدر ٣ مرات","You used voy a + infinitive 3 times"],["قلت مع مين وفين","You said with whom and where"],["ذكرت الجو","You mentioned the weather"]] },
+            { id:"sp-weather", t:["الجو والفصول","Weather and seasons"],
+              q:[["الجو عامل إيه النهاردة؟","What is the weather like today?"],["فصلك المفضل إيه وليه؟","What is your favourite season and why?"],["الجو في بلدك في الصيف عامل إزاي؟","What is summer like in your country?"],["بتلبس إيه لما الدنيا بتبرد؟","What do you wear when it is cold?"]],
+              ph:["Hoy hace sol y calor.","Mi estación favorita es la primavera.","En verano hace mucho calor.","Cuando hace frío llevo un abrigo.","A veces llueve en invierno."],
+              ck:[["استخدمت hace frío / calor / sol","You used hace frío / calor / sol"],["قلت فصل مفضل وسبب","You gave a favourite season and a reason"],["وصفت لبس مناسب للجو","You described clothes for the weather"]] },
+            { id:"sp-room", t:["اوصف أوضتك أو بيتك","Describe your room or home"],
+              q:[["بيتك شقة ولا بيت؟","Is your home a flat or a house?"],["فيه كام أوضة؟","How many rooms are there?"],["أوضتك فيها إيه؟","What is in your room?"],["إيه أكتر مكان بتحبه في البيت؟","What is your favourite place at home?"]],
+              ph:["Vivo en un piso pequeño.","Hay tres habitaciones y una cocina.","En mi habitación hay una cama y un escritorio.","La ventana está cerca de la cama.","Mi lugar favorito es el balcón."],
+              ck:[["استخدمت hay وestá في مكانهم الصح","You used hay and está correctly"],["وصفت ٣ حاجات في الأوضة","You described 3 things in the room"],["استخدمت كلمات مكان (cerca de، al lado de)","You used place words (cerca de, al lado de)"]] },
+            { id:"sp-friend", t:["اوصف صاحبك","Describe your friend"],
+              q:[["صاحبك اسمه إيه وعنده كام سنة؟","What is your friend's name and age?"],["شكله عامل إزاي؟","What does he/she look like?"],["شخصيته عاملة إزاي؟","What is his/her personality like?"],["بتعملوا إيه مع بعض؟","What do you do together?"]],
+              ph:["Mi mejor amigo se llama…","Es alto y tiene el pelo negro.","Es simpático y muy divertido.","Jugamos al fútbol los viernes.","Siempre me ayuda cuando tengo un problema."],
+              ck:[["وصفت الشكل بـ es / tiene","You described appearance with es / tiene"],["وصفت الشخصية بصفتين","You used two personality adjectives"],["قلت نشاط بتعملوه مع بعض","You said an activity you do together"]] },
+            { id:"sp-yesterday", t:["إمبارح عملت إيه؟","What did you do yesterday?"],
+              q:[["صحيت الساعة كام إمبارح؟","What time did you get up yesterday?"],["رحت فين؟","Where did you go?"],["كلت إيه؟","What did you eat?"],["قابلت مين؟","Who did you meet?"]],
+              ph:["Ayer me he levantado a las ocho.","He ido al mercado con mi madre.","He comido pescado con arroz.","He visto a un amigo en un café.","Por la noche he visto una película."],
+              ck:[["استخدمت الماضي المركب (he + اسم مفعول)","You used the perfect tense (he + participle)"],["حكيت ٤ أحداث بالترتيب","You told 4 events in order"],["استخدمت ayer / por la noche","You used ayer / por la noche"]] }
+          ],
+          writingTasks: [
+            { id:"wr-intro", t:["عرّف بنفسك","Introduce yourself"], goal:5,
+              p:["اكتب ٥ جمل تعرّف فيها بنفسك: الاسم، العمر، البلد، السكن، الشغل أو الدراسة، وهواية.","Write 5 sentences introducing yourself: name, age, country, home, job or studies, and a hobby."],
+              st:["Hola, me llamo…","Tengo … años.","Soy de… y vivo en…","Trabajo en… / Estudio…","En mi tiempo libre me gusta…"],
+              wb:["años","ciudad","familia","amigos","fútbol","música","español"],
+              model:"Hola, me llamo Ahmed. Tengo cuarenta y cinco años. Soy de Egipto y vivo en Alejandría. Trabajo en una oficina. En mi tiempo libre me gusta ver películas con mi familia." },
+            { id:"wr-message", t:["رسالة لصاحبك","A message to your friend"], goal:4,
+              p:["اكتب رسالة قصيرة لصاحبك: سلّم عليه، قوله هتقابله إمتى وفين، واسأله سؤال.","Write a short message to your friend: greet him, say when and where you will meet, and ask a question."],
+              st:["Hola, ¿qué tal?","¿Quieres… el viernes?","Podemos vernos en… a las…","Escríbeme pronto."],
+              wb:["viernes","café","tarde","jugar","comer","llamar"],
+              model:"Hola, Omar. ¿Qué tal? ¿Quieres tomar un café el viernes por la tarde? Podemos vernos en el café de la plaza a las cinco. Escríbeme pronto. ¡Hasta luego!" },
+            { id:"wr-postcard", t:["بطاقة بريدية من سفر","A postcard from a trip"], goal:5,
+              p:["إنت في رحلة. اكتب بطاقة بريدية: إنت فين، الجو عامل إيه، عملت إيه، وإمتى راجع.","You are on a trip. Write a postcard: where you are, the weather, what you did, and when you return."],
+              st:["¡Hola desde…!","Estoy en… con…","Hace… y la ciudad es…","Ayer he visitado…","Vuelvo el…"],
+              wb:["playa","hotel","sol","mercado","fotos","domingo"],
+              model:"¡Hola desde Madrid! Estoy aquí con mi hermano. Hace sol y la ciudad es muy bonita. Ayer he visitado un museo y un mercado grande. Vuelvo el domingo. ¡Un abrazo!" },
+            { id:"wr-email", t:["إيميل لحجز موعد","An email to book an appointment"], goal:5,
+              p:["اكتب إيميل مهذب لحجز موعد عند الدكتور أو في مدرسة لغة: عرّف بنفسك، اطلب الموعد، واقترح يوم ووقت.","Write a polite email to book an appointment at the doctor or a language school: introduce yourself, ask for the appointment, and suggest a day and time."],
+              st:["Buenos días:","Me llamo… y quiero pedir una cita.","¿Es posible el… a las…?","Mi número de teléfono es…","Muchas gracias. Un saludo,"],
+              wb:["cita","martes","mañana","teléfono","gracias","saludo"],
+              model:"Buenos días: Me llamo Ahmed y quiero pedir una cita con la doctora. ¿Es posible el martes por la mañana? Mi número de teléfono es el seis, uno, dos, tres. Muchas gracias. Un saludo, Ahmed" },
+            { id:"wr-day", t:["يومك المعتاد","Your usual day"], goal:6,
+              p:["اكتب ٦ جمل عن يومك: الصحيان، الفطار، الشغل أو الدراسة، الغدا، بالليل، النوم.","Write 6 sentences about your day: getting up, breakfast, work or study, lunch, evening, bed."],
+              st:["Me levanto a las…","Desayuno…","Voy a… en…","Como a las… con…","Por la tarde…","Me acuesto a las…"],
+              wb:["autobús","oficina","arroz","familia","televisión","libro"],
+              model:"Me levanto a las siete. Desayuno pan con queso y té. Voy a la oficina en autobús. Como a las dos con mis compañeros. Por la tarde estoy con mi familia. Me acuesto a las once." },
+            { id:"wr-family", t:["عيلتك","Your family"], goal:5,
+              p:["اكتب ٥ جمل عن عيلتك: عددها، أفرادها، شغلهم، وبتعملوا إيه مع بعض.","Write 5 sentences about your family: its size, its members, their jobs, and what you do together."],
+              st:["Mi familia es…","Mi padre es… y mi madre es…","Tengo…","Mi hermano/a…","Los viernes…"],
+              wb:["grande","profesor","casa","hermana","juntos","comer"],
+              model:"Mi familia es grande. Mi padre es profesor y mi madre trabaja en casa. Tengo un hermano y una hermana. Mi hermana estudia medicina. Los viernes comemos juntos en casa de mis padres." },
+            { id:"wr-city", t:["مدينتك","Your city"], goal:5,
+              p:["اكتب ٥ جمل توصف مدينتك: مكانها، حجمها، أماكن فيها، الجو، ورأيك فيها.","Write 5 sentences describing your city: where it is, its size, places in it, the weather, and your opinion."],
+              st:["Vivo en…","Es una ciudad…","Hay…","Cerca de mi casa hay…","Me gusta porque…"],
+              wb:["mar","mercado","cafés","calor","gente","bonita"],
+              model:"Vivo en Alejandría, en Egipto. Es una ciudad grande cerca del mar. Hay mercados, cafés y una biblioteca famosa. Cerca de mi casa hay una mezquita y tiendas. Me gusta porque la gente es amable." },
+            { id:"wr-invite", t:["دعوة عيد ميلاد","A birthday invitation"], goal:4,
+              p:["اكتب دعوة لعيد ميلادك: اليوم، الساعة، المكان، وإيه اللي هيحصل.","Write an invitation to your birthday: the day, the time, the place, and what will happen."],
+              st:["¡Hola! El… es mi cumpleaños.","Te invito a mi casa a las…","Vamos a comer… y a escuchar…","¿Puedes venir?"],
+              wb:["sábado","casa","tarta","música","amigos","fiesta"],
+              model:"¡Hola! El sábado es mi cumpleaños. Te invito a mi casa a las siete de la tarde. Vamos a comer tarta y a escuchar música con mis amigos. ¿Puedes venir? ¡Te espero!" }
+          ],
+          sentenceBuild: [
+            ["أنا ساكن في إسكندرية مع عيلتي","I live in Alexandria with my family","Yo vivo en Alejandría con mi familia."],
+            ["أخويا بيشتغل في مكتب كبير","My brother works in a big office","Mi hermano trabaja en una oficina grande."],
+            ["إحنا بنحب نلعب كورة يوم الجمعة","We like playing football on Fridays","Nos gusta jugar al fútbol los viernes."],
+            ["هي بتصحى بدري كل يوم","She gets up early every day","Ella se levanta temprano todos los días."],
+            ["عايز قهوة باللبن من فضلك","I want a coffee with milk, please","Quiero un café con leche, por favor."],
+            ["المحطة قريبة من السوق","The station is near the market","La estación está cerca del mercado."],
+            ["بكرة هنسافر لمدريد بالقطار","Tomorrow we are going to travel to Madrid by train","Mañana vamos a viajar a Madrid en tren."],
+            ["هما ما عندهمش عربية","They don't have a car","Ellos no tienen coche."],
+            ["إنت بتتكلم إسباني كويس قوي","You speak Spanish very well","Tú hablas español muy bien."],
+            ["أمي بتطبخ رز وسمك النهاردة","My mother is cooking rice and fish today","Mi madre cocina arroz y pescado hoy."],
+            ["إحنا زرنا المتحف إمبارح","We visited the museum yesterday","Ayer hemos visitado el museo."],
+            ["الكتاب ده أرخص من الكتاب التاني","This book is cheaper than the other book","Este libro es más barato que el otro libro."]
+          ],
+          reading: [
+            { id:"rd-notice", t:["إعلان المكتبة","Library notice"], k:["إعلان","Notice"],
+              text:"Biblioteca Municipal\nAbierto de lunes a viernes, de nueve de la mañana a ocho de la tarde.\nLos sábados abrimos de diez a dos.\nCerrado los domingos.\nPara sacar un libro necesitas tu tarjeta de la biblioteca.",
+              gl:[["abierto","مفتوح","open"],["cerrado","مغلق","closed"],["tarjeta","بطاقة","card"],["sacar un libro","استعارة كتاب","to borrow a book"]],
+              qs:[["المكتبة بتقفل الساعة كام من الاتنين للجمعة؟","What time does the library close Monday to Friday?",["الساعة اتنين","الساعة تمانية بالليل","الساعة عشرة"],["At two","At eight in the evening","At ten"],1,"مكتوب: de nueve a ocho de la tarde.","It says: de nueve a ocho de la tarde."],
+                  ["المكتبة مفتوحة يوم الحد.","The library is open on Sundays.",["صح","غلط"],["True","False"],1,"مكتوب: Cerrado los domingos.","It says: Cerrado los domingos."],
+                  ["محتاج إيه عشان تستعير كتاب؟","What do you need to borrow a book?",["بطاقة المكتبة","جواز سفر","فلوس"],["A library card","A passport","Money"],0,"necesitas tu tarjeta de la biblioteca.","necesitas tu tarjeta de la biblioteca."]] },
+            { id:"rd-menu", t:["قائمة مطعم","Restaurant menu"], k:["قائمة طعام","Menu"],
+              text:"Restaurante La Plaza — Menú del día: 13 euros\nPrimer plato: sopa de verduras o ensalada mixta\nSegundo plato: pollo asado o pescado con arroz\nPostre: fruta o helado\nBebida incluida: agua o refresco. El café cuesta un euro más.",
+              gl:[["primer plato","الطبق الأول","first course"],["asado","مشوي","roasted"],["incluida","مشمولة","included"],["cuesta","بيكلف / سعره","costs"]],
+              qs:[["منيو اليوم بكام؟","How much is the menu of the day?",["١٢ يورو","١٣ يورو","١٤ يورو"],["12 euros","13 euros","14 euros"],1,"Menú del día: 13 euros.","Menú del día: 13 euros."],
+                  ["القهوة مشمولة في السعر.","Coffee is included in the price.",["صح","غلط"],["True","False"],1,"القهوة بيورو زيادة: El café cuesta un euro más.","Coffee is one euro more: El café cuesta un euro más."],
+                  ["إيه اختيارات الطبق التاني؟","What are the second-course choices?",["شوربة أو سلطة","فراخ مشوية أو سمك","فاكهة أو آيس كريم"],["Soup or salad","Roast chicken or fish","Fruit or ice cream"],1,"pollo asado o pescado con arroz.","pollo asado o pescado con arroz."]] },
+            { id:"rd-timetable", t:["جدول مواعيد القطارات","Train timetable"], k:["جدول مواعيد","Timetable"],
+              text:"Trenes a Madrid\nSalida 07:30 — Llegada 10:45 — Precio 32 euros\nSalida 09:15 — Llegada 12:30 — Precio 28 euros\nSalida 18:00 — Llegada 21:15 — Precio 25 euros\nLos niños menores de cuatro años viajan gratis.",
+              gl:[["salida","المغادرة / القيام","departure"],["llegada","الوصول","arrival"],["menores de","أقل من (عمر)","younger than"],["gratis","مجانًا","free"]],
+              qs:[["أرخص قطار بيطلع الساعة كام؟","What time does the cheapest train leave?",["٧:٣٠","٩:١٥","١٨:٠٠"],["07:30","09:15","18:00"],2,"أرخص سعر ٢٥ يورو وقطاره الساعة ١٨:٠٠.","The cheapest is 25 euros, leaving at 18:00."],
+                  ["قطار ٩:١٥ بيوصل ١٢:٣٠.","The 09:15 train arrives at 12:30.",["صح","غلط"],["True","False"],0,"Salida 09:15 — Llegada 12:30.","Salida 09:15 — Llegada 12:30."],
+                  ["مين بيسافر مجانًا؟","Who travels free?",["الطلبة","الأطفال أقل من ٤ سنين","كبار السن"],["Students","Children under four","Old people"],1,"Los niños menores de cuatro años viajan gratis.","Los niños menores de cuatro años viajan gratis."]] },
+            { id:"rd-message", t:["رسالة من ليلى","A message from Layla"], k:["رسالة قصيرة","Short message"],
+              text:"Hola, Ahmed. Soy Layla. Mañana no puedo ir a clase porque estoy enferma. ¿Puedes enviarme los deberes por correo? El jueves voy a estar mejor, creo. ¡Gracias!",
+              gl:[["enferma","مريضة","ill"],["deberes","الواجب","homework"],["enviar","يبعت / يرسل","to send"],["creo","أعتقد","I think"]],
+              qs:[["ليلى مش هتروح الدرس بكرة ليه؟","Why can't Layla go to class tomorrow?",["عندها شغل","مريضة","مسافرة"],["She has work","She is ill","She is travelling"],1,"porque estoy enferma.","porque estoy enferma."],
+                  ["ليلى عايزة أحمد يبعت لها الواجب بالإيميل.","Layla wants Ahmed to email her the homework.",["صح","غلط"],["True","False"],0,"¿Puedes enviarme los deberes por correo?","¿Puedes enviarme los deberes por correo?"],
+                  ["ليلى فاكرة إنها هتبقى أحسن إمتى؟","When does Layla think she will be better?",["بكرة","يوم الخميس","الأسبوع الجاي"],["Tomorrow","On Thursday","Next week"],1,"El jueves voy a estar mejor.","El jueves voy a estar mejor."]] },
+            { id:"rd-email", t:["إيميل من مدرسة اللغة","Email from the language school"], k:["إيميل","Email"],
+              text:"Estimado señor Ahmed:\nSu curso de español empieza el lunes tres de febrero a las seis de la tarde, en el aula 12.\nNecesita traer un cuaderno y un bolígrafo. El libro cuesta veinte euros y puede comprarlo en la escuela.\nUn saludo,\nEscuela de Idiomas Sol",
+              gl:[["estimado","عزيزي (رسمي)","dear (formal)"],["aula","قاعة الدرس","classroom"],["cuaderno","كراسة","notebook"],["bolígrafo","قلم جاف","pen"]],
+              qs:[["الكورس بيبدأ إمتى؟","When does the course start?",["الاتنين ٣ فبراير الساعة ٦","التلات ٣ فبراير الساعة ١٢","الاتنين الساعة ١٢"],["Monday 3 February at six","Tuesday 3 February at twelve","Monday at twelve"],0,"empieza el lunes tres de febrero a las seis.","empieza el lunes tres de febrero a las seis."],
+                  ["الكتاب مجاني.","The book is free.",["صح","غلط"],["True","False"],1,"الكتاب بعشرين يورو: cuesta veinte euros.","The book costs twenty euros: cuesta veinte euros."],
+                  ["لازم يجيب إيه معاه؟","What must he bring?",["كراسة وقلم","جواز سفر","لابتوب"],["A notebook and a pen","A passport","A laptop"],0,"Necesita traer un cuaderno y un bolígrafo.","Necesita traer un cuaderno y un bolígrafo."]] },
+            { id:"rd-postcard", t:["بطاقة بريدية من غرناطة","Postcard from Granada"], k:["بطاقة بريدية","Postcard"],
+              text:"¡Hola, familia!\nEstoy en Granada con Sara. La ciudad es preciosa y hace buen tiempo. Ayer hemos visitado la Alhambra y hemos comido en un restaurante pequeño. Mañana vamos a ir a la playa. ¡Os echo de menos!\nBesos, Nur",
+              gl:[["preciosa","جميلة جدًا","beautiful"],["hemos visitado","زرنا","we visited"],["os echo de menos","وحشتوني","I miss you (plural)"],["besos","قبلات","kisses"]],
+              qs:[["نور فين ومع مين؟","Where is Nur and with whom?",["في غرناطة مع سارة","في مدريد لوحدها","على الشاطئ مع عيلتها"],["In Granada with Sara","In Madrid alone","At the beach with her family"],0,"Estoy en Granada con Sara.","Estoy en Granada con Sara."],
+                  ["نور وسارة زاروا الحمراء إمبارح.","Nur and Sara visited the Alhambra yesterday.",["صح","غلط"],["True","False"],0,"Ayer hemos visitado la Alhambra.","Ayer hemos visitado la Alhambra."],
+                  ["هيعملوا إيه بكرة؟","What will they do tomorrow?",["يرجعوا البيت","يروحوا الشاطئ","يزوروا متحف"],["Go home","Go to the beach","Visit a museum"],1,"Mañana vamos a ir a la playa.","Mañana vamos a ir a la playa."]] },
+            { id:"rd-person", t:["سارة، مدرسة من فالنسيا","Sara, a teacher from Valencia"], k:["وصف شخص","Describing a person"],
+              text:"Sara tiene treinta años y es de Valencia. Es profesora de inglés en una escuela pequeña. Vive con su marido y su hija de cinco años. Le gusta cocinar y los domingos hace paella para su familia. También le encanta leer novelas por la noche.",
+              gl:[["marido","زوج","husband"],["cocinar","يطبخ","to cook"],["novelas","روايات","novels"],["también","أيضًا","also"]],
+              qs:[["سارة بتشتغل إيه؟","What is Sara's job?",["دكتورة","مدرسة إنجليزي","طباخة"],["A doctor","An English teacher","A cook"],1,"Es profesora de inglés.","Es profesora de inglés."],
+                  ["سارة ساكنة لوحدها.","Sara lives alone.",["صح","غلط"],["True","False"],1,"ساكنة مع جوزها وبنتها.","She lives with her husband and daughter."],
+                  ["سارة بتعمل إيه يوم الحد؟","What does Sara do on Sundays?",["بتقرأ روايات","بتعمل باييا لعيلتها","بتروح الشاطئ"],["Reads novels","Makes paella for her family","Goes to the beach"],1,"los domingos hace paella para su familia.","los domingos hace paella para su familia."]] },
+            { id:"rd-city", t:["مدينة على البحر","A city by the sea"], k:["وصف مدينة","Describing a city"],
+              text:"Alejandría es una ciudad grande de Egipto, al lado del mar Mediterráneo. Hay un puerto importante y una biblioteca muy famosa. En verano hace calor y mucha gente va a la playa. El pescado es barato y muy bueno en los restaurantes del puerto.",
+              gl:[["al lado de","بجانب","next to"],["puerto","ميناء","port"],["famosa","مشهورة","famous"],["barato","رخيص","cheap"]],
+              qs:[["إسكندرية موجودة فين؟","Where is Alexandria?",["جنب البحر المتوسط","في الصحرا","جنب نهر"],["Next to the Mediterranean Sea","In the desert","Next to a river"],0,"al lado del mar Mediterráneo.","al lado del mar Mediterráneo."],
+                  ["في الصيف الناس بتروح الشاطئ.","In summer people go to the beach.",["صح","غلط"],["True","False"],0,"mucha gente va a la playa.","mucha gente va a la playa."],
+                  ["السمك في مطاعم الميناء عامل إزاي؟","What is the fish like in the port restaurants?",["غالي","رخيص وكويس","مش موجود"],["Expensive","Cheap and good","Not available"],1,"El pescado es barato y muy bueno.","El pescado es barato y muy bueno."]] },
+            { id:"rd-day", t:["يوم عمر","Omar's day"], k:["وصف يوم","Describing a day"],
+              text:"Omar se levanta a las seis y media. Desayuna café con leche y pan. Va a la oficina en metro y trabaja hasta las tres. Después come en casa con su madre. Por la tarde estudia español una hora y por la noche ve la televisión.",
+              gl:[["hasta","لحد / حتى","until"],["después","بعد كده","afterwards"],["una hora","ساعة واحدة","one hour"],["por la noche","بالليل","at night"]],
+              qs:[["عمر بيصحى الساعة كام؟","What time does Omar get up?",["٦","٦:٣٠","٧"],["6:00","6:30","7:00"],1,"se levanta a las seis y media.","se levanta a las seis y media."],
+                  ["عمر بيروح الشغل بالأتوبيس.","Omar goes to work by bus.",["صح","غلط"],["True","False"],1,"بيروح بالمترو: Va a la oficina en metro.","He goes by metro: Va a la oficina en metro."],
+                  ["عمر بيدرس إسباني قد إيه؟","How long does Omar study Spanish?",["نص ساعة","ساعة","ساعتين"],["Half an hour","One hour","Two hours"],1,"estudia español una hora.","estudia español una hora."]] },
+            { id:"rd-weather", t:["نشرة الجو","Weather forecast"], k:["نشرة جو","Weather forecast"],
+              text:"El tiempo mañana: en el norte va a llover y va a hacer frío, diez grados. En el sur va a hacer sol y calor, veintiocho grados. En el centro, nublado por la mañana y sol por la tarde.",
+              gl:[["va a llover","هتمطر","it is going to rain"],["grados","درجات","degrees"],["nublado","غائم","cloudy"],["el norte / el sur","الشمال / الجنوب","the north / the south"]],
+              qs:[["الجو في الشمال بكرة عامل إزاي؟","What will the weather be like in the north tomorrow?",["شمس وحر","مطر وبرد","غائم بس"],["Sunny and hot","Rain and cold","Only cloudy"],1,"va a llover y va a hacer frío.","va a llover y va a hacer frío."],
+                  ["الحرارة في الجنوب ٢٨ درجة.","It will be 28 degrees in the south.",["صح","غلط"],["True","False"],0,"veintiocho grados.","veintiocho grados."],
+                  ["الوسط الصبح عامل إزاي؟","What is the centre like in the morning?",["غائم","ممطر","حر قوي"],["Cloudy","Rainy","Very hot"],0,"nublado por la mañana.","nublado por la mañana."]] }
+          ]
+
         }
 
       };
       var extraState = null;
       function ensureProgressExtra() {
-        ["srs", "daily", "dailyProgress", "dailyChoices", "writing", "verbs", "listening"].forEach(function (k) {
+        ["srs", "daily", "dailyProgress", "dailyChoices", "writing", "verbs", "listening", "skills", "exam"].forEach(function (k) {
           if (!progress[k] || typeof progress[k] !== "object" || Array.isArray(progress[k])) progress[k] = {};
         });
       }
@@ -2880,6 +3105,7 @@
         }
         return card("💬", "حوارات وقواعد ومواقف", "حوارات قصيرة كاملة (مطعم، دكتور، بنك، جيران) تسمعها سطرًا سطرًا أو كاملة، وشرح قواعد بسيط بالعربي، ومواقف رسمية وبنك ومواصلات وعمل، وملحوظات لهجات.", "dialogues", "افتح الحوارات والقواعد") +
           card("🎧", "الحوارات والاستماع", "اسمع جمل وحوارات قصيرة وجاوب على أسئلة فهم، وإملاء سمعي: اسمع الجملة واكتبها. الصوت مولّد من المتصفح (تفضيل es-ES)، مش تسجيل ناطق أصلي.", "listenlab", "ابدأ الاستماع") +
+          card("🗣️", "الكلام والكتابة والقراءة", "موضوعات كلام بالميكروفون، مهام كتابة موجّهة وبناء جمل، نصوص قراءة قصيرة بأسئلة، واختبار تراكمي ٢٠ سؤال من كل الأقسام.", "skills", "ابدأ المهارات") +
           card("🔤", "القواعد وتصريف الأفعال", "جداول تصريف كاملة ومدرب تفاعلي: أفعال منتظمة ومتغيرة الجذر وشاذة وانعكاسية وgustar والماضي المركب.", "verbs", "افتح تصريف الأفعال") +
           card("🔁", "المراجعة المتباعدة", due ? ("عندك " + due + " بطاقة مستحقة للمراجعة النهاردة — اللي تنساه يرجع أسرع، واللي تعرفه يتباعد.") : "مفيش بطاقات مستحقة النهاردة. المراجعة المتباعدة ترجع لك اللي نسيته في الوقت الصح.", "srs", "ابدأ المراجعة") +
           card("✍️", "تدريب كتابة جملة كاملة", "اكتب الجملة كلها بـ" + track.nameAr + " من معناها بالعربي، وهنصحح لك فورًا.", "writing", "ابدأ الكتابة") +
@@ -3164,12 +3390,265 @@
           '<button type="button" class="tool-btn" data-dict-next="1">' + (en ? "Next dictation →" : "الإملاء اللي بعده ←") + "</button></div></section>";
         return h;
       }
+      /* ================= skills: speaking / writing / reading / cumulative exam (v10) ================= */
+      function skillState() {
+        if (!extraState.skill) extraState.skill = { tab: "speak", spIdx: 0, spChecks: {}, wrIdx: 0, wrText: "", wrModel: false, wrChecks: {},
+          buildIdx: 0, buildPicked: [], buildOrder: null, buildResult: null, buildScore: 0, buildTotal: 0, buildCounted: false,
+          rdIdx: 0, rdAnswers: {}, exam: null };
+        return extraState.skill;
+      }
+      function skillsProgress() {
+        ensureProgressExtra();
+        if (!progress.skills || typeof progress.skills !== "object" || Array.isArray(progress.skills)) progress.skills = {};
+        ["speaking", "writing", "reading"].forEach(function (k) {
+          if (!progress.skills[k] || typeof progress.skills[k] !== "object" || Array.isArray(progress.skills[k])) progress.skills[k] = {};
+        });
+        return progress.skills;
+      }
+      function buildExam(trackId) {
+        var en = UI_LANG === "en";
+        var ex = EXTRA[trackId], track = trackById(trackId), qs = [];
+        function push(secAr, secEn, prompt, options, answer, explain, audio, excerpt) {
+          qs.push({ sec: en ? secEn : secAr, prompt: prompt, options: options, answer: answer, explain: explain, audio: audio || null, excerpt: excerpt || null });
+        }
+        // 5 vocabulary (cards)
+        var cards = shuffleArr(allCards(track).slice()).slice(0, 5);
+        cards.forEach(function (x) {
+          var pool = shuffleArr(allCards(track).filter(function (y) { return y.card.target !== x.card.target; })).slice(0, 3)
+            .map(function (y) { return y.card.target; });
+          var opts = shuffleArr([x.card.target].concat(pool));
+          push("مفردات", "Vocabulary", (en ? "Which Spanish word means: " : "إيه الكلمة الإسبانية اللي معناها: ") + x.card.meaning,
+            opts, opts.indexOf(x.card.target), x.card.target + " = " + x.card.meaning);
+        });
+        // 4 grammar
+        shuffleArr((ex.grammarQuiz || []).slice()).slice(0, 4).forEach(function (g) {
+          var order = shuffleIdx(g.options.length);
+          var opts = order.map(function (i) { return g.options[i]; });
+          push("قواعد", "Grammar", g.prompt, opts, order.indexOf(g.answer), g.explain);
+        });
+        // 4 verb conjugation
+        var verbs = ex.verbs || [];
+        shuffleArr(verbs.slice()).slice(0, 4).forEach(function (v) {
+          var pi = Math.floor(Math.random() * 6), forms = v[4].split(","), ans = forms[pi];
+          var distract = [];
+          forms.forEach(function (f) { if (f !== ans && distract.indexOf(f) < 0) distract.push(f); });
+          var opts = shuffleArr([ans].concat(shuffleArr(distract).slice(0, 3)));
+          push("تصريف أفعال", "Verb conjugation",
+            (en ? "Conjugate " : "صرّف ") + v[0] + " (" + (en ? v[2] : v[1]) + ") " + (en ? "with " : "مع ") + VERB_PRONOUNS[pi] + ":",
+            opts, opts.indexOf(ans), v[0] + " + " + VERB_PRONOUNS[pi] + " = " + ans);
+        });
+        // 4 listening
+        shuffleArr((ex.listening || []).slice()).slice(0, 4).forEach(function (li) {
+          push("استماع", "Listening", en ? li[2] : li[1], (en ? li[4] : li[3]).slice(), li[5],
+            (en ? "You heard: " : "اللي سمعته: ") + li[0], li[0]);
+        });
+        // 3 reading
+        var texts = shuffleArr((ex.reading || []).slice()).slice(0, 3);
+        texts.forEach(function (rd) {
+          var q = rd.qs[Math.floor(Math.random() * rd.qs.length)];
+          push("قراءة", "Reading", en ? q[1] : q[0], (en ? q[3] : q[2]).slice(), q[4], en ? q[6] : q[5], null, rd.text);
+        });
+        return shuffleArr(qs).slice(0, 20);
+      }
+      function skillsHTML(track, color, soft) {
+        var en = UI_LANG === "en";
+        var ex = EXTRA[track.id], S = skillState(), sp = skillsProgress();
+        function L(pair) { return en ? pair[1] : pair[0]; }
+        var h = '<p style="margin:8px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">' +
+          (en ? "Practise the four skills at A1: speak freely with the mic, write guided texts, read short real-life texts, then take a 20-question cumulative test. Mic transcription is approximate browser understanding, not pronunciation grading; read-aloud audio is browser-generated speech (es-ES preferred), not a native recording."
+              : "اتدرب على المهارات الأربع في مستوى A1: اتكلم بحرية بالميكروفون، اكتب نصوص موجّهة، اقرأ نصوص قصيرة من الحياة، وبعدين اعمل اختبار تراكمي ٢٠ سؤال. تفريغ الميكروفون فهم تقريبي من المتصفح مش تقييم نطق، وصوت القراءة مولّد من المتصفح (تفضيل es-ES) مش تسجيل ناطق أصلي.") + "</p>";
+        var tabs = [["speak", "🗣️ " + (en ? "Speaking" : "الكلام")], ["write", "✍️ " + (en ? "Writing" : "الكتابة")],
+                    ["read", "📖 " + (en ? "Reading" : "القراءة")], ["exam", "🧪 " + (en ? "Cumulative test" : "اختبار تراكمي")]];
+        h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px" role="tablist">';
+        tabs.forEach(function (tb) {
+          h += '<button type="button" class="tool-btn" role="tab" aria-selected="' + (S.tab === tb[0]) + '" data-skill-tab="' + tb[0] + '"' +
+            (S.tab === tb[0] ? ' style="background:' + color + ';color:var(--on-color)"' : "") + ">" + tb[1] + "</button>";
+        });
+        h += "</div>";
+        function chips(items, cur, attr) {
+          var s = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">';
+          items.forEach(function (it, i) {
+            s += '<button type="button" class="tool-btn" ' + attr + '="' + i + '" aria-pressed="' + (cur === i) + '"' +
+              (cur === i ? ' style="background:' + color + ';color:var(--on-color)"' : "") + ">" + esc(L(it.t)) + "</button>";
+          });
+          return s + "</div>";
+        }
+        function checkList(items, stateObj, prefix) {
+          var s = '<h4 style="margin:16px 0 0;font-size:15px;font-weight:800">✅ ' + (en ? "Self-check" : "قيّم نفسك") + '</h4><div style="display:grid;gap:8px;margin-top:8px">';
+          items.forEach(function (c, i) {
+            var key = prefix + ":" + i;
+            s += '<label style="display:flex;gap:8px;align-items:flex-start;line-height:1.8"><input type="checkbox" data-skill-check="' + key + '"' +
+              (stateObj[key] ? " checked" : "") + "> " + esc(L(c)) + "</label>";
+          });
+          return s + "</div>";
+        }
+        if (S.tab === "speak") {
+          var prompts = ex.speaking || [];
+          h += chips(prompts, S.spIdx, "data-skill-sp");
+          var p = prompts[S.spIdx % prompts.length];
+          h += '<section class="card" style="margin-top:16px"><h3 style="margin:0;font-size:18px;font-weight:800">🗣️ ' + esc(L(p.t)) +
+            (sp.speaking[p.id] ? " ✅" : "") + "</h3>" +
+            '<p style="margin:6px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">' +
+            (en ? "Answer these questions out loud in Spanish, in full sentences:" : "جاوب على الأسئلة دي بصوت عالٍ بالإسباني، في جمل كاملة:") + '</p><ol style="margin:8px 0 0;padding-inline-start:20px;display:grid;gap:6px;line-height:1.9">';
+          p.q.forEach(function (q) { h += "<li>" + esc(L(q)) + "</li>"; });
+          h += '</ol><h4 style="margin:16px 0 0;font-size:15px;font-weight:800">🧰 ' + (en ? "Useful phrases" : "عبارات تساعدك") + '</h4><ul class="vlist">';
+          p.ph.forEach(function (ph) {
+            h += '<li class="vrow"><div style="min-width:0"><p class="tgt">' + esc(ph) + "</p></div>" + listenHTML(track.id, ph, null, ph) + "</li>";
+          });
+          h += '</ul><div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
+            '<button type="button" class="mic-btn" data-skill-speak="1" aria-label="' + (en ? "Speak freely with the microphone" : "اتكلم بحرية بالميكروفون") + '">🎙️</button>' +
+            '<span style="font-size:13px;color:var(--dim)">' +
+            (en ? "Free speech: the browser transcribes what it understands — approximate, not a pronunciation grade."
+                : "كلام حر: المتصفح بيفرّغ اللي فهمه — تقريبي، مش تقييم لنطقك.") + "</span></div>" +
+            '<p id="skills-transcript" dir="ltr" style="margin:10px 0 0;line-height:1.9;text-align:left">' + esc(extraState.skillTranscript || "") + "</p>" +
+            checkList(p.ck, S.spChecks, p.id) +
+            '<button type="button" class="btn-main" data-skill-done="speaking:' + p.id + '" style="margin-top:14px;background:' + color + '">' +
+            (sp.speaking[p.id] ? (en ? "✅ Done — tap to undo" : "✅ خلصته — دوس للإلغاء") : (en ? "Mark as done" : "علّم إنه خلص")) + "</button></section>";
+        } else if (S.tab === "write") {
+          var tasks = ex.writingTasks || [];
+          h += chips(tasks, S.wrIdx, "data-skill-wr");
+          var w = tasks[S.wrIdx % tasks.length];
+          var words = (S.wrText || "").trim() ? S.wrText.trim().split(/\s+/).length : 0;
+          var sents = (S.wrText.match(/[.!?؟]+/g) || []).length;
+          h += '<section class="card" style="margin-top:16px"><h3 style="margin:0;font-size:18px;font-weight:800">✍️ ' + esc(L(w.t)) +
+            (sp.writing[w.id] ? " ✅" : "") + "</h3>" +
+            '<p style="margin:6px 0 0;line-height:1.9">' + esc(L(w.p)) + "</p>" +
+            '<h4 style="margin:14px 0 0;font-size:15px;font-weight:800">' + (en ? "Sentence starters" : "بدايات جمل تساعدك") + '</h4><ul style="margin:6px 0 0;padding-inline-start:18px;display:grid;gap:4px" dir="ltr">';
+          w.st.forEach(function (st) { h += '<li style="text-align:left">' + esc(st) + "</li>"; });
+          h += '</ul><h4 style="margin:14px 0 0;font-size:15px;font-weight:800">' + (en ? "Word bank (tap to insert)" : "بنك كلمات (دوس للإضافة)") +
+            '</h4><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px" dir="ltr">';
+          w.wb.forEach(function (bw) { h += '<button type="button" class="tool-btn" data-skill-word="' + esc(bw) + '">' + esc(bw) + "</button>"; });
+          h += '</div><textarea id="skill-write-text" data-focus-key="skill-write" rows="6" dir="ltr" autocomplete="off" spellcheck="false" ' +
+            'placeholder="' + (en ? "Write in Spanish here…" : "اكتب بالإسباني هنا…") + '" aria-label="' + (en ? "Your Spanish text" : "نصك بالإسباني") +
+            '" style="width:100%;margin-top:14px;border-radius:12px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);padding:12px;font-size:16px;text-align:left">' +
+            esc(S.wrText || "") + "</textarea>" +
+            '<p id="skill-write-count" style="margin:6px 0 0;font-size:13px;color:var(--dim)">' +
+            (en ? "Words: " : "الكلمات: ") + words + " · " + (en ? "Sentences: " : "الجمل: ") + sents + " / " + w.goal + "</p>" +
+            checkList([[ "كتبت " + w.goal + " جمل على الأقل", "I wrote at least " + w.goal + " sentences"],
+                       ["راجعت تصريف الأفعال والاتفاق (مذكر/مؤنث)", "I checked verb forms and agreement (masculine/feminine)"],
+                       ["قريت النص بصوت عالٍ", "I read the text out loud"]], S.wrChecks, w.id) +
+            '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="tool-btn" data-skill-model="1">' + (en ? "Show a model answer" : "شوف إجابة نموذجية") + "</button>" +
+            '<button type="button" class="btn-main" data-skill-done="writing:' + w.id + '" style="background:' + color + '">' +
+            (sp.writing[w.id] ? (en ? "✅ Done — tap to undo" : "✅ خلصته — دوس للإلغاء") : (en ? "Mark as done" : "علّم إنه خلص")) + "</button></div>" +
+            (S.wrModel ? '<p dir="ltr" style="margin:12px 0 0;line-height:1.9;text-align:left;background:' + soft + ';border-radius:12px;padding:12px">' + esc(w.model) + "</p>" : "") +
+            "</section>";
+          // Sentence building
+          var builds = ex.sentenceBuild || [];
+          var b = builds[S.buildIdx % builds.length];
+          var bWords = b[2].replace(/[.]$/, "").split(/\s+/);
+          if (!S.buildOrder || S.buildOrderFor !== S.buildIdx) { S.buildOrder = shuffleIdx(bWords.length); S.buildOrderFor = S.buildIdx; }
+          h += '<section class="card" style="margin-top:16px"><h3 style="margin:0;font-size:18px;font-weight:800">🧩 ' +
+            (en ? "Build the sentence" : "رتّب الجملة") + "</h3>" +
+            '<p style="margin:6px 0 0;font-size:14px;color:var(--dim)">' +
+            (en ? "Session: " : "الجولة: ") + S.buildScore + " / " + S.buildTotal + "</p>" +
+            '<p style="margin:10px 0 0;font-size:17px;font-weight:700">' + esc(en ? b[1] : b[0]) + "</p>" +
+            '<p dir="ltr" style="margin:12px 0 0;min-height:28px;font-size:18px;font-weight:700;text-align:left">' +
+            esc(S.buildPicked.map(function (i) { return bWords[i]; }).join(" ") || "…") + "</p>" +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px" dir="ltr">';
+          S.buildOrder.forEach(function (wi) {
+            var used = S.buildPicked.indexOf(wi) >= 0;
+            h += '<button type="button" class="tool-btn" data-skill-build-word="' + wi + '"' + (used ? " disabled" : "") + ">" + esc(bWords[wi]) + "</button>";
+          });
+          h += '</div><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="tool-btn" data-skill-build-undo="1">' + (en ? "Undo" : "ارجع خطوة") + "</button>" +
+            '<button type="button" class="tool-btn" data-skill-build-clear="1">' + (en ? "Clear" : "امسح") + "</button>" +
+            '<button type="button" class="tool-btn" data-skill-build-check="1">' + (en ? "Check" : "صحّح لي") + "</button>" +
+            '<button type="button" class="tool-btn" data-skill-build-next="1">' + (en ? "Next sentence →" : "الجملة اللي بعدها ←") + "</button></div>" +
+            (S.buildResult ? '<p role="status" style="margin:12px 0 0;line-height:1.9">' + S.buildResult + "</p>" : "") + "</section>";
+        } else if (S.tab === "read") {
+          var texts = ex.reading || [];
+          h += chips(texts, S.rdIdx, "data-skill-rd");
+          var rd = texts[S.rdIdx % texts.length];
+          h += '<section class="card" style="margin-top:16px"><h3 style="margin:0;font-size:18px;font-weight:800">📖 ' + esc(L(rd.t)) +
+            ' <span style="font-size:13px;color:var(--dim)">(' + esc(L(rd.k)) + ")</span>" +
+            (sp.reading[rd.id] != null ? " ✅ " + sp.reading[rd.id] + "/" + rd.qs.length : "") + "</h3>" +
+            '<div dir="ltr" style="margin-top:12px;line-height:2;text-align:left;background:' + soft + ';border-radius:12px;padding:14px">' +
+            rd.text.split("\n").map(function (ln) { return "<p style=\"margin:0\">" + esc(ln) + "</p>"; }).join("") + "</div>" +
+            '<div style="margin-top:12px;display:flex;align-items:center;gap:10px">' +
+            listenHTML(track.id, rd.text.replace(/\n/g, ". "), null, L(rd.t)) +
+            '<span style="font-size:13px;color:var(--dim)">' + esc(t("speech.generatedBadge")) + "</span></div>" +
+            '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:800">📚 ' + (en ? "Glossary" : "كلمات صعبة") + '</summary><ul style="margin:8px 0 0;padding-inline-start:18px;display:grid;gap:4px;line-height:1.9">';
+          rd.gl.forEach(function (g) {
+            h += '<li><strong dir="ltr">' + esc(g[0]) + "</strong> — " + esc(en ? g[2] : g[1]) + "</li>";
+          });
+          h += "</ul></details>";
+          rd.qs.forEach(function (q, qi) {
+            var key = rd.id + ":" + qi, chosen = S.rdAnswers[key];
+            h += '<p style="margin:16px 0 0;font-weight:700">' + (qi + 1) + ". " + esc(en ? q[1] : q[0]) + '</p><div style="display:grid;gap:8px;margin-top:8px">';
+            (en ? q[3] : q[2]).forEach(function (opt, oi) {
+              var mark = chosen == null ? "" : (oi === q[4] ? " ✅" : (chosen === oi ? " ❌" : ""));
+              h += '<button type="button" class="opt" data-skill-rd-answer="' + qi + ":" + oi + '" aria-pressed="' + (chosen === oi) + '">' + esc(opt) + mark + "</button>";
+            });
+            h += "</div>";
+            if (chosen != null) h += '<p role="status" style="margin:8px 0 0;line-height:1.9">' +
+              (chosen === q[4] ? "✅ " : "❌ ") + esc(en ? q[6] : q[5]) + "</p>";
+          });
+          h += "</section>";
+        } else { // exam
+          var saved = progress.exam || {};
+          h += '<section class="card" style="margin-top:16px"><h3 style="margin:0;font-size:18px;font-weight:800">🧪 ' +
+            (en ? "Cumulative A1 test — 20 questions" : "اختبار تراكمي A1 — ٢٠ سؤال") + "</h3>" +
+            '<p style="margin:6px 0 0;line-height:1.9;color:var(--dim)">' +
+            (en ? "Mixed from vocabulary, grammar, verb conjugation, listening and reading. Answer all 20, then see your score and review the wrong ones. This is a self-check, not a CEFR certificate."
+                : "خليط من المفردات والقواعد وتصريف الأفعال والاستماع والقراءة. جاوب الـ٢٠ كلهم وبعدين شوف نتيجتك وراجع الغلط. ده فحص ذاتي، مش شهادة CEFR.") + "</p>" +
+            (saved.attempts ? '<p style="margin:8px 0 0;font-size:14px;color:var(--dim)">' +
+              (en ? "Saved: best " : "محفوظ: أفضل نتيجة ") + (saved.best || 0) + "/" + (saved.total || 20) +
+              (en ? ", last " : "، آخر مرة ") + (saved.last || 0) + "/" + (saved.total || 20) +
+              (en ? ", attempts " : "، المحاولات ") + saved.attempts + "</p>" : "");
+          if (!S.exam) {
+            h += '<button type="button" class="btn-main" data-skill-exam-start="1" style="margin-top:14px;background:' + color + '">' +
+              (en ? "Start the test" : "ابدأ الاختبار") + "</button></section>";
+          } else if (!S.exam.done) {
+            var eq = S.exam.qs[S.exam.idx];
+            h += '<p style="margin:14px 0 0;font-size:14px;color:var(--dim)">' +
+              (en ? "Question " : "سؤال ") + (S.exam.idx + 1) + " / " + S.exam.qs.length + " · " + esc(eq.sec) + "</p>";
+            if (eq.excerpt) h += '<div dir="ltr" style="margin-top:10px;line-height:2;text-align:left;background:' + soft + ';border-radius:12px;padding:14px">' +
+              eq.excerpt.split("\n").map(function (ln) { return '<p style="margin:0">' + esc(ln) + "</p>"; }).join("") + "</div>";
+            if (eq.audio) h += '<div style="margin-top:12px;display:flex;align-items:center;gap:10px">' +
+              listenHTML(track.id, eq.audio, null, en ? "the test sentence" : "جملة الاختبار") +
+              '<span style="font-size:13px;color:var(--dim)">' + esc(t("speech.generatedBadge")) + "</span></div>";
+            h += '<p style="margin:14px 0 0;font-size:17px;font-weight:700">' + esc(eq.prompt) + '</p><div style="display:grid;gap:8px;margin-top:12px">';
+            eq.options.forEach(function (opt, oi) {
+              h += '<button type="button" class="opt" data-skill-exam-answer="' + oi + '" aria-pressed="' + (S.exam.choice === oi) + '">' + esc(opt) + "</button>";
+            });
+            h += '</div><button type="button" class="btn-main" data-skill-exam-next="1" style="margin-top:14px;background:' + color + '"' +
+              (S.exam.choice == null ? " disabled" : "") + ">" +
+              (S.exam.idx >= S.exam.qs.length - 1 ? (en ? "Finish and see score" : "خلص وشوف النتيجة") : (en ? "Next →" : "اللي بعده ←")) +
+              "</button></section>";
+          } else {
+            var score = S.exam.score, total = S.exam.qs.length;
+            h += '<p style="margin:14px 0 0;font-size:20px;font-weight:800;text-align:center">' +
+              (en ? "Your score: " : "نتيجتك: ") + score + " / " + total + "</p>";
+            var wrong = S.exam.qs.map(function (q, i) { return { q: q, i: i }; })
+              .filter(function (x) { return S.exam.answers[x.i] !== x.q.answer; });
+            if (!wrong.length) h += '<p style="margin:10px 0 0;text-align:center;line-height:1.9">🎉 ' +
+              (en ? "Perfect — no mistakes!" : "كاملة — مفيش ولا غلطة!") + "</p>";
+            else {
+              h += '<h4 style="margin:16px 0 0;font-size:16px;font-weight:800">' +
+                (en ? "Review your mistakes" : "راجع غلطاتك") + " (" + wrong.length + ")</h4>";
+              wrong.forEach(function (x) {
+                h += '<div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">' +
+                  '<p style="margin:0;font-size:13px;color:var(--dim)">' + esc(x.q.sec) + "</p>" +
+                  (x.q.audio ? '<p dir="ltr" style="margin:4px 0 0;text-align:left">' + esc(x.q.audio) + "</p>" : "") +
+                  '<p style="margin:4px 0 0;font-weight:700">' + esc(x.q.prompt) + "</p>" +
+                  '<p style="margin:4px 0 0;line-height:1.9">❌ ' + (en ? "Your answer: " : "إجابتك: ") + esc(x.q.options[S.exam.answers[x.i]]) +
+                  "<br>✅ " + (en ? "Correct: " : "الصح: ") + esc(x.q.options[x.q.answer]) +
+                  "<br><span style=\"color:var(--dim)\">" + esc(x.q.explain) + "</span></p></div>";
+              });
+            }
+            h += '<button type="button" class="btn-main" data-skill-exam-start="1" style="margin-top:16px;background:' + color + '">' +
+              (en ? "Take a new test" : "اعمل اختبار جديد") + "</button></section>";
+          }
+        }
+        return h;
+      }
       function extraHTML() {
         var track = trackById(view.track || "es");
         if (!extraState || extraState.track !== track.id) initExtra(track.id, view.mode);
         var color = tColor(track.id), soft = tSoft(track.id);
         var mode = extraState.mode;
-        var titles = { dialogues: "💬 حوارات وقواعد ومواقف", srs: "🔁 المراجعة المتباعدة", writing: "✍️ تدريب كتابة جملة كاملة", daily: "🌅 التحدي اليومي", cert: "🏆 شهادة إتمام الدورة وملخص الإنجاز", a1check: "🎓 فحص A1 النهائي (أداء)", verbs: "🔤 القواعد وتصريف الأفعال", listenlab: "🎧 الحوارات والاستماع" };
+        var titles = { dialogues: "💬 حوارات وقواعد ومواقف", srs: "🔁 المراجعة المتباعدة", writing: "✍️ تدريب كتابة جملة كاملة", daily: "🌅 التحدي اليومي", cert: "🏆 شهادة إتمام الدورة وملخص الإنجاز", a1check: "🎓 فحص A1 النهائي (أداء)", verbs: "🔤 القواعد وتصريف الأفعال", listenlab: "🎧 الحوارات والاستماع", skills: "🗣️ الكلام والكتابة والقراءة" };
         var h = '<button type="button" class="backlink" data-nav="track" style="color:' + color + '">→ كل دروس ' + esc(track.nameAr) + "</button>" +
           '<h2 style="margin:4px 0 0;font-size:24px;font-weight:800">' + titles[mode] + " — " + esc(track.nameAr) + "</h2>";
         if (mode === "dialogues") {
@@ -3293,6 +3772,8 @@
             '<p style="margin:6px 0 0;font-size:14px;line-height:2">النطق المكتوب بالحروف العربية تقريبي للمساعدة على البداية فقط، ومش بديل عن سماع صوت الكلمة في الدرس؛ راجعناه مقابل قواعد نطق الإسبانية (زي صمت حرف H)، ولهجة التسجيلات غير موثقة فممكن تختلف عن الدليل — انسخ صوت الدرس دايمًا.</p></section>';
         } else if (mode === "listenlab") {
           h += listeningLabHTML(track, color, soft);
+        } else if (mode === "skills") {
+          h += skillsHTML(track, color, soft);
         } else if (mode === "verbs") {
           h += verbsHTML(track, color, soft);
         } else if (mode === "srs") {
@@ -3538,6 +4019,128 @@
           var openMode = open.getAttribute("data-extra-open");
           if (view.name === "extra" && view.mode === openMode) { initExtra(view.track, openMode); render(true); return true; }
           navigate({ name: "extra", track: view.track, mode: openMode }); return true;
+        }
+        var skTab = closest("[data-skill-tab]");
+        if (skTab && extraState) { skillState().tab = skTab.getAttribute("data-skill-tab"); render(false); return true; }
+        var skSp = closest("[data-skill-sp]");
+        if (skSp && extraState) { skillState().spIdx = parseInt(skSp.getAttribute("data-skill-sp"), 10); extraState.skillTranscript = ""; render(false); return true; }
+        if (closest("[data-skill-speak]")) { startFreeSpeech("skills-transcript"); return true; }
+        var skWr = closest("[data-skill-wr]");
+        if (skWr && extraState) {
+          var curWr = document.getElementById("skill-write-text");
+          if (curWr) skillState().wrText = curWr.value;
+          skillState().wrIdx = parseInt(skWr.getAttribute("data-skill-wr"), 10);
+          skillState().wrModel = false; render(false); return true;
+        }
+        var skWord = closest("[data-skill-word]");
+        if (skWord && extraState) {
+          var wt = document.getElementById("skill-write-text");
+          var base = wt ? wt.value : skillState().wrText;
+          skillState().wrText = (base && !/\s$/.test(base) ? base + " " : base) + skWord.getAttribute("data-skill-word") + " ";
+          render(false);
+          var wt2 = document.getElementById("skill-write-text");
+          if (wt2) { wt2.value = skillState().wrText; wt2.focus(); }
+          return true;
+        }
+        if (closest("[data-skill-model]") && extraState) {
+          var mt = document.getElementById("skill-write-text");
+          if (mt) skillState().wrText = mt.value;
+          skillState().wrModel = !skillState().wrModel; render(false); return true;
+        }
+        var skCheck = closest("[data-skill-check]");
+        if (skCheck && extraState) {
+          var ckKey = skCheck.getAttribute("data-skill-check");
+          var Sck = skillState();
+          var wt3 = document.getElementById("skill-write-text");
+          if (wt3) Sck.wrText = wt3.value;
+          if (Sck.tab === "speak") Sck.spChecks[ckKey] = !!skCheck.checked; else Sck.wrChecks[ckKey] = !!skCheck.checked;
+          return true;
+        }
+        var skDone = closest("[data-skill-done]");
+        if (skDone && extraState) {
+          var dp = skDone.getAttribute("data-skill-done").split(":");
+          var spp = skillsProgress();
+          var wt4 = document.getElementById("skill-write-text");
+          if (wt4) skillState().wrText = wt4.value;
+          if (spp[dp[0]][dp[1]]) delete spp[dp[0]][dp[1]];
+          else spp[dp[0]][dp[1]] = true;
+          saveProgress(); render(false); return true;
+        }
+        var skBuildWord = closest("[data-skill-build-word]");
+        if (skBuildWord && extraState) {
+          var Sb = skillState();
+          var bwIdx = parseInt(skBuildWord.getAttribute("data-skill-build-word"), 10);
+          if (Sb.buildPicked.indexOf(bwIdx) < 0) Sb.buildPicked.push(bwIdx);
+          Sb.buildResult = null; render(false); return true;
+        }
+        if (closest("[data-skill-build-undo]") && extraState) { skillState().buildPicked.pop(); skillState().buildResult = null; render(false); return true; }
+        if (closest("[data-skill-build-clear]") && extraState) { skillState().buildPicked = []; skillState().buildResult = null; render(false); return true; }
+        if (closest("[data-skill-build-check]") && extraState) {
+          var Sb2 = skillState();
+          var builds2 = EXTRA[view.track].sentenceBuild || [];
+          var bb = builds2[Sb2.buildIdx % builds2.length];
+          var bWords2 = bb[2].replace(/[.]$/, "").split(/\s+/);
+          var got = Sb2.buildPicked.map(function (i) { return bWords2[i]; }).join(" ");
+          if (!got) {
+            Sb2.buildResult = esc(UI_LANG === "en" ? "Tap the words in order first." : "دوس على الكلمات بالترتيب الأول.");
+          } else {
+            var bOk = normalizeSpeech(got, view.track) === normalizeSpeech(bb[2], view.track);
+            if (!Sb2.buildCounted) { Sb2.buildCounted = true; Sb2.buildTotal++; if (bOk) Sb2.buildScore++; }
+            Sb2.buildResult = (bOk ? "✅ " : "❌ " + (UI_LANG === "en" ? "The sentence is: " : "الجملة الصح: ")) +
+              '<strong dir="ltr">' + esc(bb[2]) + "</strong>";
+          }
+          render(false); return true;
+        }
+        if (closest("[data-skill-build-next]") && extraState) {
+          var Sb3 = skillState();
+          Sb3.buildIdx++; Sb3.buildPicked = []; Sb3.buildOrder = null; Sb3.buildResult = null; Sb3.buildCounted = false;
+          render(false); return true;
+        }
+        var skRd = closest("[data-skill-rd]");
+        if (skRd && extraState) { skillState().rdIdx = parseInt(skRd.getAttribute("data-skill-rd"), 10); render(false); return true; }
+        var skRdAns = closest("[data-skill-rd-answer]");
+        if (skRdAns && extraState) {
+          var Sr = skillState();
+          var rp = skRdAns.getAttribute("data-skill-rd-answer").split(":");
+          var rdTexts = EXTRA[view.track].reading || [];
+          var rdCur = rdTexts[Sr.rdIdx % rdTexts.length];
+          Sr.rdAnswers[rdCur.id + ":" + rp[0]] = parseInt(rp[1], 10);
+          var answered = rdCur.qs.filter(function (q, qi) { return Sr.rdAnswers[rdCur.id + ":" + qi] != null; }).length;
+          if (answered === rdCur.qs.length) {
+            var rdScore = rdCur.qs.filter(function (q, qi) { return Sr.rdAnswers[rdCur.id + ":" + qi] === q[4]; }).length;
+            var spr = skillsProgress();
+            if (spr.reading[rdCur.id] == null || rdScore > spr.reading[rdCur.id]) spr.reading[rdCur.id] = rdScore;
+            saveProgress();
+          }
+          render(false); return true;
+        }
+        if (closest("[data-skill-exam-start]") && extraState) {
+          skillState().exam = { qs: buildExam(view.track), idx: 0, choice: null, answers: {}, done: false, score: 0 };
+          render(true); return true;
+        }
+        var skExamAns = closest("[data-skill-exam-answer]");
+        if (skExamAns && extraState && skillState().exam && !skillState().exam.done) {
+          skillState().exam.choice = parseInt(skExamAns.getAttribute("data-skill-exam-answer"), 10);
+          render(false); return true;
+        }
+        if (closest("[data-skill-exam-next]") && extraState && skillState().exam && !skillState().exam.done) {
+          var Se = skillState().exam;
+          if (Se.choice == null) return true;
+          Se.answers[Se.idx] = Se.choice;
+          Se.choice = null;
+          if (Se.idx >= Se.qs.length - 1) {
+            Se.done = true;
+            Se.score = Se.qs.filter(function (q, i) { return Se.answers[i] === q.answer; }).length;
+            ensureProgressExtra();
+            if (!progress.exam || typeof progress.exam !== "object" || Array.isArray(progress.exam)) progress.exam = {};
+            progress.exam.attempts = (progress.exam.attempts || 0) + 1;
+            progress.exam.best = Math.max(progress.exam.best || 0, Se.score);
+            progress.exam.last = Se.score;
+            progress.exam.total = Se.qs.length;
+            progress.exam.updatedAt = new Date().toISOString();
+            saveProgress();
+          } else Se.idx++;
+          render(false); return true;
         }
         var play = closest("[data-extra-play-dlg]");
         if (play) {
@@ -3886,6 +4489,18 @@
         handleExtraClick(function (sel) {
           return sel === "[data-extra-write-check]" ? {} : null;
         });
+      });
+      app.addEventListener("input", function (e) {
+        if (!e.target || e.target.id !== "skill-write-text" || !extraState) return;
+        skillState().wrText = e.target.value;
+        var cEl = document.getElementById("skill-write-count");
+        if (cEl) {
+          var wNow = (EXTRA[view.track].writingTasks || [])[skillState().wrIdx];
+          var wCount = e.target.value.trim() ? e.target.value.trim().split(/\s+/).length : 0;
+          var sCount = (e.target.value.match(/[.!?؟]+/g) || []).length;
+          cEl.textContent = (UI_LANG === "en" ? "Words: " : "الكلمات: ") + wCount + " · " +
+            (UI_LANG === "en" ? "Sentences: " : "الجمل: ") + sCount + " / " + (wNow ? wNow.goal : "");
+        }
       });
       app.addEventListener("click", function (e) {
         var el = e.target;
@@ -4267,7 +4882,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'hala-app-v9';
+      var APP_SW_CACHE = 'hala-app-v10';
       // The update button occupies the install button's slot: it appears
       // there only when a genuinely newer version exists, and after the
       // update + reload it hides again and the install button returns

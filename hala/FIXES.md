@@ -115,3 +115,30 @@ Ahmed instructed: accept راشد's notes and implement them. No P0 was found.
 - Tests 45/45. Open gates unchanged: audio redistribution rights, native
   Castilian teacher review, Ahmed device test. Steps 3-4 (speaking/
   writing/reading/cumulative tests, vocabulary expansion) pending.
+
+## v10 — speaking, writing, reading & cumulative tests (2026-12-22, Ahmed step 3 of 4)
+- New «الكلام والكتابة والقراءة» section (mode skills) with four tabs.
+  Speaking: 10 prompt cards (yourself, family, routine, hobbies, city,
+  weekend plans, weather, room/home, friend, yesterday) with guiding
+  questions, phrase bank with listen buttons, free-speech mic transcription
+  (assistive, not pronunciation grading) and self-check lists.
+  Writing: 8 guided tasks (introduction, message, postcard, appointment
+  email, day, family, city, birthday invitation) with sentence starters,
+  tap-to-insert word bank, live word/sentence counter, model answer and
+  self-check; plus 12 sentence-building (word-order) drills.
+  Reading: 10 short A1 texts (notice, menu, timetable, message, email,
+  postcard, person, city, day, weather forecast) with glossary, browser
+  read-aloud and 3 comprehension questions each (MCQ/true-false).
+  Cumulative test: 20 mixed questions (5 vocabulary, 4 grammar, 4 verb
+  conjugation, 4 listening, 3 reading), score + wrong-answer review with
+  explanations, best/last score saved.
+- Progress: progress.skills (speaking/writing done, reading best per text)
+  and progress.exam (attempts/best/last/total) with validator + import
+  merge like verbs/listening; existing keys untouched. History restore now
+  also covers verbs/listenlab/a1check/skills modes.
+- Audio: no new recorded clips; phrase-bank and reading read-aloud use
+  browser speech synthesis (es-ES preferred), labelled generated in-app
+  and in AUDIO-SOURCES.md. Per-clip index unchanged (290).
+- Tests 46/46. Open gates unchanged: audio redistribution rights, native
+  Castilian teacher review, Ahmed device test (skills mic/exam). Step 4
+  (vocabulary expansion to A1) pending.

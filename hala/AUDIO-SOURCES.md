@@ -47,6 +47,14 @@ The older recordings' (es-001–es-110) actual variety remains undocumented
 and may differ; the gTTS clips (es-111–es-290) are generated speech.
 Honest labelling stays until source records/listening checks resolve it.
 
+### Skills audio (v10) — browser-generated
+Speaking phrase banks, reading read-aloud and cumulative-test listening
+items have no recorded clips. They are read aloud by the browser's speech
+synthesis (es-ES voice preferred), labelled in-app as browser-generated
+voice, not a native-speaker recording. Mic transcription in the speaking
+tab is the browser's approximate speech recognition, not pronunciation
+grading. No new files were added, so the per-clip index below is unchanged.
+
 ### Dialogue, listening and dictation audio (v9) — browser-generated
 The 24 dialogues, 18 listening-comprehension sentences and 12 dictation
 sentences have no recorded clips. They are read aloud by the browser's
