@@ -222,7 +222,7 @@
   <body>
     <div class="share-install-bar" id="share-install-bar">
       <div class="app-brand" aria-label="اسم التطبيق: هلا إسباني">هلا إسباني</div>
-      <button type="button" id="share-app-btn" aria-label="مشاركة رابط التطبيق">🔗 مشاركة الرابط</button>
+      <button type="button" id="share-app-btn" aria-label="مشاركة التطبيق">🔗 مشاركة التطبيق</button>
       <button type="button" id="update-app-btn" aria-label="حدث التطبيق" hidden>🔄 حدّث التطبيق</button>
       <button type="button" id="install-app-btn" aria-label="تثبيت التطبيق">⬇️ تثبيت التطبيق</button>
       <button type="button" id="ui-lang-btn" aria-label="Switch interface to English" lang="en">English</button>
@@ -1374,7 +1374,7 @@
         var brand = document.querySelector(".app-brand");
         if (brand) { brand.textContent = en ? "Hala Español" : "هلا إسباني"; brand.setAttribute("aria-label", en ? "App name: Hala Español" : "اسم التطبيق: هلا إسباني"); }
         // [id, Arabic text, English text, Arabic label, English label, skip-while-showing]
-        [["share-app-btn", "🔗 مشاركة الرابط", "🔗 Share link", "مشاركة رابط التطبيق", "Share app link", "✅"],
+        [["share-app-btn", "🔗 مشاركة التطبيق", "🔗 Share app", "مشاركة التطبيق", "Share app", "✅"],
          ["install-app-btn", "⬇️ تثبيت التطبيق", "⬇️ Install app", "تثبيت التطبيق", "Install app", null],
          ["update-app-btn", "🔄 حدّث التطبيق", "🔄 Update app", "حدث التطبيق", "Update app", "…"]
         ].forEach(function (row) {
@@ -3536,7 +3536,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'hala-app-v2';
+      var APP_SW_CACHE = 'hala-app-v3';
       // The update button occupies the install button's slot: it appears
       // there only when a genuinely newer version exists, and after the
       // update + reload it hides again and the install button returns
@@ -3859,8 +3859,8 @@
             setTimeout(function () {
               // Restore the button's name directly: applyStaticLang
               // skips it while the ✅ label is showing.
-              shareBtn.textContent = UI_LANG === "en" ? "🔗 Share link" : "🔗 مشاركة الرابط";
-              shareBtn.setAttribute("aria-label", UI_LANG === "en" ? "Share app link" : "مشاركة رابط التطبيق");
+              shareBtn.textContent = UI_LANG === "en" ? "🔗 Share app" : "🔗 مشاركة التطبيق";
+              shareBtn.setAttribute("aria-label", UI_LANG === "en" ? "Share app" : "مشاركة التطبيق");
             }, 2000);
           }
           function copyFallback() {

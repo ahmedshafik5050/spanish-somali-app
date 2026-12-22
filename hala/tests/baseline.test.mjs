@@ -519,7 +519,7 @@ test('SW install is atomic: shell failure rejects, optional failure does not', a
       match: async () => undefined };
     const fetchMock = async url => {
       const u = String(url);
-      assert.match(u, /update-check=hala-app-v2-\d+/, 'timestamped marker');
+      assert.match(u, /update-check=hala-app-v3-\d+/, 'timestamped marker');
       if (u.startsWith(failUrl)) return { ok: false, status: 500, text: async () => 'err', clone() { return this; } };
       return { ok: true, text: async () => 'FRESH', clone() { return this; } };
     };
@@ -547,10 +547,10 @@ test('update flow: numeric compare, waiting worker offline, stale shell refused'
   const a = loadApp({ fetch: async url => ({ ok: true, text: async () => swText, json: async () => ({}) }) });
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, true, 'v9 is not newer than v22');
-  swText = "const APP_CACHE = 'hala-app-v3';";
+  swText = "const APP_CACHE = 'hala-app-v4';";
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, false);
-  assert.match(a.els['update-notice-text'].textContent, /v3/);
+  assert.match(a.els['update-notice-text'].textContent, /v4/);
   // Waiting worker: button stays even if the check then fails (offline).
   const b = loadApp({ fetch: async () => { throw new Error('offline'); } });
   b.run('swRegistration = { waiting: { postMessage() {} } };');
@@ -760,7 +760,7 @@ test('English leaks fixed; generated badge; audio counter range; share restore',
   assert.match(b.app.innerHTML, /صوت متصفح مولّد/, 'generated dialogue badge in Arabic');
   assert.match(html, /num >= 1 && num <= 110/);
   assert.match(html, /من 110 صوتًا/);
-  assert.match(html, /shareBtn\.textContent = UI_LANG === "en" \? "🔗 Share link" : "🔗 مشاركة الرابط";/);
+  assert.match(html, /shareBtn\.textContent = UI_LANG === "en" \? "🔗 Share app" : "🔗 مشاركة التطبيق";/);
   assert.match(html, /btn\.textContent = enUI \? 'Updating…' : 'جاري التحديث…';/);
   assert.match(html, /enHelp[\s\S]{0,200}To install: tap the Chrome menu/);
 });
@@ -911,5 +911,5 @@ test('review P2: mic consent withdraw, home lang/dir, reduced motion, APP_URL, v
   const pageVer = html.match(/APP_SW_CACHE = '(hala-app-v\d+)'/)[1];
   const swVer = sw.match(/APP_CACHE = '(hala-app-v\d+)'/)[1];
   assert.equal(pageVer, swVer);
-  assert.equal(pageVer, 'hala-app-v2');
+  assert.equal(pageVer, 'hala-app-v3');
 });
