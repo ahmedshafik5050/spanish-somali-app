@@ -90,3 +90,28 @@ Ahmed instructed: accept راشد's notes and implement them. No P0 was found.
 - Tests 44/44. Open gates unchanged: audio redistribution rights, native
   Castilian teacher review, Ahmed device test. Steps 2–4 (dialogues/
   listening, speaking/writing/reading/cumulative tests, vocabulary) pending.
+
+## v9 — dialogues & listening expansion (2026-12-22, Ahmed step 2 of 4)
+- 10 new A1 dialogues (24 total, 6 lines each, Arabic + English, Arabic
+  pronunciation guide): pharmacy, hotel check-in, market, train station,
+  phoning for an appointment, introducing family/friends, weather small
+  talk, at work, Spanish class, birthday invitation. No duplicates of the
+  existing 14 (restaurant/doctor/bank/neighbour/introductions/hobbies/
+  clothes/directions/weekend plans/phone meetup/registration/shopping+
+  weather/experiences/restaurant menu).
+- New «الحوارات والاستماع» section (mode listenlab): 18 listening
+  comprehension items (MCQ / true-false / fill-the-missing-word) heard via
+  browser speech synthesis (es-ES preferred, labelled generated, slow
+  0.75x via existing listen buttons) + 12-sentence dictation with instant
+  correction and an accent-tolerant option (a-acute = a; n-tilde kept
+  distinct). Session score/streak; saved progress under progress.listening
+  (validator + import merge like progress.verbs; existing keys untouched).
+- Dialogue practice: line-by-line shadowing per dialogue (hear, repeat,
+  mic check assistive, prev/next) and typed role-play reply with instant
+  correction + reveal, alongside the existing MCQ role-play.
+- Audio: no new recorded clips; dialogue/listening/dictation audio is
+  browser-generated speech, labelled in-app and in AUDIO-SOURCES.md.
+  Per-clip index unchanged (290).
+- Tests 45/45. Open gates unchanged: audio redistribution rights, native
+  Castilian teacher review, Ahmed device test. Steps 3-4 (speaking/
+  writing/reading/cumulative tests, vocabulary expansion) pending.

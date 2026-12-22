@@ -47,6 +47,13 @@ The older recordings' (es-001–es-110) actual variety remains undocumented
 and may differ; the gTTS clips (es-111–es-290) are generated speech.
 Honest labelling stays until source records/listening checks resolve it.
 
+### Dialogue, listening and dictation audio (v9) — browser-generated
+The 24 dialogues, 18 listening-comprehension sentences and 12 dictation
+sentences have no recorded clips. They are read aloud by the browser's
+speech synthesis (es-ES voice preferred, slow 0.75x option), labelled
+in-app as browser-generated voice, not a native-speaker recording. No new
+files were added, so the per-clip index below is unchanged.
+
 ## Outstanding verification tasks
 1. Identify the generator and terms for es-001–es-050; source/licence
    for es-051–es-110.

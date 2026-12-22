@@ -519,7 +519,7 @@ test('SW install is atomic: shell failure rejects, optional failure does not', a
       match: async () => undefined };
     const fetchMock = async url => {
       const u = String(url);
-      assert.match(u, /update-check=hala-app-v8-\d+/, 'timestamped marker');
+      assert.match(u, /update-check=hala-app-v9-\d+/, 'timestamped marker');
       if (u.startsWith(failUrl)) return { ok: false, status: 500, text: async () => 'err', clone() { return this; } };
       return { ok: true, text: async () => 'FRESH', clone() { return this; } };
     };
@@ -547,10 +547,10 @@ test('update flow: numeric compare, waiting worker offline, stale shell refused'
   const a = loadApp({ fetch: async url => ({ ok: true, text: async () => swText, json: async () => ({}) }) });
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, true, 'v9 is not newer than v22');
-  swText = "const APP_CACHE = 'hala-app-v9';";
+  swText = "const APP_CACHE = 'hala-app-v99';";
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, false);
-  assert.match(a.els['update-notice-text'].textContent, /v9/);
+  assert.match(a.els['update-notice-text'].textContent, /v99/);
   // Waiting worker: button stays even if the check then fails (offline).
   const b = loadApp({ fetch: async () => { throw new Error('offline'); } });
   b.run('swRegistration = { waiting: { postMessage() {} } };');
@@ -911,14 +911,14 @@ test('review P2: mic consent withdraw, home lang/dir, reduced motion, APP_URL, v
   const pageVer = html.match(/APP_SW_CACHE = '(hala-app-v\d+)'/)[1];
   const swVer = sw.match(/APP_CACHE = '(hala-app-v\d+)'/)[1];
   assert.equal(pageVer, swVer);
-  assert.equal(pageVer, 'hala-app-v8');
+  assert.equal(pageVer, 'hala-app-v9');
 });
 
 test('A1 expansion: 12 new lessons, grammar/dialogues/situations, gTTS audio packs', () => {
   const a = loadApp();
   const titles = JSON.parse(a.run('JSON.stringify(TRACKS[0].lessons.slice(11,23).map(l=>l.id))'));
   assert.deepEqual(titles, Array.from({length:12},(_,i)=>'es-'+(12+i)));
-  assert.equal(a.run('EXTRA.es.dialogues.length'), 14);
+  assert.equal(a.run('EXTRA.es.dialogues.length'), 24);
   assert.equal(a.run('EXTRA.es.grammar.length'), 17);
   assert.equal(a.run('EXTRA.es.situations.length'), 8);
   assert.equal(a.run('EXTRA.es.grammarQuiz.length'), 30);
@@ -935,7 +935,7 @@ test('v5 Rashid fixes: 6 new units, phone/zapatos/grammar fixes, A1 performance 
   const a = loadApp();
   const ids = JSON.parse(a.run('JSON.stringify(TRACKS[0].lessons.slice(23).map(l=>l.id))'));
   assert.deepEqual(ids, ['es-24','es-25','es-26','es-27','es-28','es-29']);
-  assert.equal(a.run('EXTRA.es.dialogues.length'), 14);
+  assert.equal(a.run('EXTRA.es.dialogues.length'), 24);
   assert.equal(a.run('EXTRA.es.grammar.length'), 17);
   assert.equal(a.run('EXTRA.es.situations.length'), 8);
   assert.equal(a.run('EXTRA.es.grammarQuiz.length'), 30);
@@ -1046,4 +1046,55 @@ test('v8 grammar & conjugation: verb tables, trainer, progress, new topics', () 
   a.run('setUILang("en"); view={name:"extra",track:"es",mode:"verbs"}; initExtra("es","verbs"); render(false);');
   assert.match(a.app.innerHTML, /Conjugation trainer/);
   assert.match(a.app.innerHTML, /Conjugation tables/);
+});
+
+test('v9 dialogues & listening: 10 new dialogues, listening, dictation, shadowing', () => {
+  const a = loadApp();
+  assert.equal(a.run('EXTRA.es.dialogues.length'), 24);
+  const ids = JSON.parse(a.run('JSON.stringify(EXTRA.es.dialogues.map(d=>d.id))'));
+  assert.equal(new Set(ids).size, 24);
+  for (const id of ['es-dlg-pharmacy','es-dlg-hotel','es-dlg-market','es-dlg-train-station','es-dlg-phone-appointment','es-dlg-introducing-family','es-dlg-weather-chat','es-dlg-at-work','es-dlg-spanish-class','es-dlg-birthday-invitation'])
+    assert.ok(ids.includes(id), id);
+  for (const d of JSON.parse(a.run('JSON.stringify(EXTRA.es.dialogues)'))) {
+    assert.ok(d.lines.length >= 6, d.id);
+    for (const ln of d.lines) assert.ok(ln[0] && ln[1] && ln[2] && ln[3], d.id);
+  }
+  assert.equal(a.run('EXTRA.es.listening.length'), 18);
+  assert.equal(a.run('EXTRA.es.dictation.length'), 12);
+  for (const it of JSON.parse(a.run('JSON.stringify(EXTRA.es.listening)'))) {
+    assert.ok(it[0] && it[1] && it[2], it[0]);
+    assert.equal(it[3].length, it[4].length);
+    assert.ok(it[5] >= 0 && it[5] < it[3].length);
+    assert.ok(['mcq','tf','fill'].includes(it[6]));
+  }
+  // listening mode renders, answering records progress once
+  a.run('view={name:"extra",track:"es",mode:"listenlab"}; initExtra("es","listenlab"); render(false);');
+  assert.match(a.app.innerHTML, /فهم المسموع/);
+  assert.match(a.app.innerHTML, /إملاء سمعي/);
+  assert.match(a.app.innerHTML, /data-dict-accents/);
+  a.run('extraState.listenOrder=[0]; extraState.listenIdx=0; extraState.listenChoice=null; extraState.listenCounted=false; render(false);');
+  a.click({ '[data-listen-answer]': a.btn({ 'data-listen-answer': '2' }) });
+  assert.equal(a.run('progress.listening.attempts'), 1);
+  assert.equal(a.run('progress.listening.correct'), 1);
+  // dictation accent-tolerant check via state
+  a.run('extraState.dictOrder=[0]; extraState.dictIdx=0; extraState.dictCounted=false; extraState.dictAccents=true; render(false);');
+  assert.equal(a.run('stripAccents("áéíóúñ")'), 'aeioun'.replace('n','ñ'));
+  // progress validator + merge keep listening
+  const cleaned = JSON.parse(a.run('JSON.stringify(cleanProgressData({lessons:{},known:{},listening:{attempts:4,correct:9,bestStreak:2}},false).listening)'));
+  assert.deepEqual(cleaned, { attempts: 4, correct: 4, bestStreak: 2, updatedAt: null });
+  const merged = JSON.parse(a.run('JSON.stringify(mergeProgress({listening:{attempts:2,correct:1,bestStreak:1}},{listening:{attempts:6,correct:5,bestStreak:3}}).listening)'));
+  assert.equal(merged.attempts, 6); assert.equal(merged.correct, 5); assert.equal(merged.bestStreak, 3);
+  // shadowing + typed role-play render in dialogues mode
+  a.run('view={name:"extra",track:"es",mode:"dialogues"}; initExtra("es","dialogues"); extraState.shadowDlg=14; extraState.shadowIdx=0; render(false);');
+  assert.match(a.app.innerHTML, /ترديد سطر سطر/);
+  assert.match(a.app.innerHTML, /data-shadow-next/);
+  assert.match(a.app.innerHTML, /role-input/);
+  assert.match(a.app.innerHTML, /في الصيدلية/);
+  // English overlay covers new dialogues + listening UI
+  a.run('setUILang("en"); view={name:"extra",track:"es",mode:"dialogues"}; initExtra("es","dialogues"); render(false);');
+  assert.match(a.app.innerHTML, /At the pharmacy/);
+  assert.match(a.app.innerHTML, /A birthday invitation/);
+  a.run('view={name:"extra",track:"es",mode:"listenlab"}; initExtra("es","listenlab"); render(false);');
+  assert.match(a.app.innerHTML, /Listening comprehension/);
+  assert.match(a.app.innerHTML, /Dictation/);
 });
