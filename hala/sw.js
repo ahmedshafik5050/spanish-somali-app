@@ -1,4 +1,4 @@
-const APP_CACHE = 'hala-app-v14';
+const APP_CACHE = 'hala-app-v15';
 const AUDIO_CACHE = 'hala-audio-v1';
 const SETTINGS_CACHE = 'hala-settings-cache-v1';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];

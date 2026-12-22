@@ -212,6 +212,13 @@
       .share-install-bar button:active { transform: scale(.97); }
       #install-app-btn, #update-app-btn { background: var(--es); border-color: var(--es); color: var(--on-color); }
       .share-install-bar button[hidden] { display: none; }
+      .seg { display:inline-flex; align-items:center; gap:2px; padding:3px; border-radius:999px; border:1px solid var(--border); background:var(--surface-alt); }
+      .seg button { border:none !important; background:transparent !important; padding:.4rem .85rem !important; font-size:.95rem; }
+      .seg button.on { background:var(--es) !important; color:var(--on-color) !important; }
+      .seg button:active { transform:scale(.97); }
+      .app-footer { max-width:42rem; margin:0 auto; padding:0 1rem 2.5rem; text-align:center; }
+      .app-footer button { display:inline-flex; align-items:center; gap:.4rem; padding:.7rem 1.6rem; border-radius:999px; font-weight:700; font-size:1rem; border:1px solid var(--border); background:var(--surface); color:var(--text); }
+      .app-footer button:active { transform:scale(.97); }
       .app-brand { display:inline-flex; align-items:center; padding:.35rem .4rem; font-size:1.45rem; line-height:1; font-weight:900; color:var(--es); letter-spacing:0; }
       .installed-message, .install-help {
         display: flex; align-items: center; justify-content: center; gap: .75rem;
@@ -239,10 +246,16 @@
   <body>
     <div class="share-install-bar" id="share-install-bar">
       <div class="app-brand" aria-label="اسم التطبيق: هلا إسباني">هلا إسباني</div>
-      <button type="button" id="share-app-btn" aria-label="مشاركة التطبيق">🔗 مشاركة التطبيق</button>
+      <div class="seg" role="group" aria-label="لغة الواجهة / Interface language">
+        <button type="button" data-set-lang="ar" lang="ar" aria-pressed="true">العربية</button>
+        <button type="button" data-set-lang="en" lang="en" aria-pressed="false">English</button>
+      </div>
+      <div class="seg" role="group" aria-label="الوضع النهاري أو الليلي / Light or dark mode">
+        <button type="button" data-set-theme="light" aria-label="الوضع النهاري" aria-pressed="false">☀️</button>
+        <button type="button" data-set-theme="dark" aria-label="الوضع الليلي" aria-pressed="true">🌙</button>
+      </div>
       <button type="button" id="update-app-btn" aria-label="حدث التطبيق" hidden>🔄 حدّث التطبيق</button>
       <button type="button" id="install-app-btn" aria-label="تثبيت التطبيق">⬇️ تثبيت التطبيق</button>
-      <button type="button" id="ui-lang-btn" aria-label="Switch interface to English" lang="en">English</button>
     </div>
     <div class="installed-message" id="installed-message" role="status" aria-live="polite" hidden>
       <span>✅ التطبيق اتثبت بنجاح! افتحه من أيقونته على الشاشة الرئيسية.</span>
@@ -261,6 +274,9 @@
         <p style="font-size:20px;font-weight:800">هلا إسباني</p>
         <p>جاري فتح التطبيق…</p>
       </div></main>
+    <footer class="app-footer">
+      <button type="button" id="share-app-btn" aria-label="مشاركة التطبيق">🔗 مشاركة التطبيق</button>
+    </footer>
     <script>
       // Boot watchdog: if the main scripts fail or hang, offer recovery
       // that clears ONLY app-shell caches + the service worker.
@@ -1577,12 +1593,12 @@
           btn.textContent = en ? row[2] : row[1];
           btn.setAttribute("aria-label", en ? row[4] : row[3]);
         });
-        var langBtn = document.getElementById("ui-lang-btn");
-        if (langBtn) {
-          langBtn.textContent = en ? "العربية" : "English";
-          langBtn.setAttribute("aria-label", en ? "Switch interface to Arabic" : "Switch interface to English");
-          langBtn.setAttribute("lang", en ? "ar" : "en");
-        }
+        document.querySelectorAll("[data-set-lang]").forEach(function (b) {
+          var on = b.getAttribute("data-set-lang") === UI_LANG;
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+        syncThemeSeg();
         var un = document.getElementById("update-notice-text");
         if (un) {
           var dv = window.detectedUpdateVersion;
@@ -1600,6 +1616,26 @@
           ? (en ? "To install on iPhone/iPad: open the link in Safari, tap the Share button (square with arrow), then choose “Add to Home Screen”." : "للتثبيت على آيفون/آيباد: افتح الرابط في Safari، دوس زر المشاركة (المربع والسهم لفوق)، وبعدين اختار «Add to Home Screen / إضافة إلى الشاشة الرئيسية».")
           : (en ? "Chrome has not offered the direct install prompt yet (it needs a little use of the app first, or the app is already installed). Use the app for half a minute and try the button again, or install from the Chrome menu (three dots ⋮) at the top and choose “Install app”." : "كروم لسه ما عرضش نافذة التثبيت المباشرة (بيحتاج تستخدم التطبيق شوية الأول، أو التطبيق مثبت أصلًا). استخدم التطبيق نص دقيقة وجرّب الزر تاني، أو ثبّت من قائمة كروم (التلات نقط ⋮) فوق واختار «Install app / تثبيت التطبيق».");
         document.querySelectorAll("#installed-message-close,#install-help-close").forEach(function (b) { b.textContent = en ? "OK" : "تمام"; b.setAttribute("aria-label", en ? "Close" : "إغلاق"); });
+      }
+      function syncThemeSeg() {
+        var cur = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+        document.querySelectorAll("[data-set-theme]").forEach(function (b) {
+          var on = b.getAttribute("data-set-theme") === cur;
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+          b.setAttribute("aria-label", b.getAttribute("data-set-theme") === "light"
+            ? (UI_LANG === "en" ? "Light mode" : "الوضع النهاري")
+            : (UI_LANG === "en" ? "Dark mode" : "الوضع الليلي"));
+        });
+      }
+      function setTheme(theme) {
+        var next = theme === "light" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        var st = loadSettings(); st.theme = next; saveSettings(st);
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute("content", next === "light" ? "#0f766e" : "#171310");
+        syncThemeSeg();
+        render(false);
       }
       function setUILang(lang) {
         UI_LANG = lang === "en" ? "en" : "ar";
@@ -4717,12 +4753,8 @@
           render(false); return;
         }
         if (closest("[data-toggle-theme]")) {
-          var nextTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-          document.documentElement.dataset.theme = nextTheme;
-          var stT = loadSettings(); stT.theme = nextTheme; saveSettings(stT);
-          var metaTheme = document.querySelector('meta[name="theme-color"]');
-          if (metaTheme) metaTheme.setAttribute("content", nextTheme === "light" ? "#0f766e" : "#171310");
-          render(false); return;
+          setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+          return;
         }
         if (closest("[data-withdraw-mic-consent]")) {
           var stM = loadSettings(); stM.micConsent = false; saveSettings(stM);
@@ -4932,8 +4964,11 @@
 
       applyContentLang();
       applyStaticLang();
-      document.getElementById("ui-lang-btn").addEventListener("click", function () {
-        setUILang(UI_LANG === "en" ? "ar" : "en");
+      document.querySelectorAll("[data-set-lang]").forEach(function (b) {
+        b.addEventListener("click", function () { setUILang(b.getAttribute("data-set-lang")); });
+      });
+      document.querySelectorAll("[data-set-theme]").forEach(function (b) {
+        b.addEventListener("click", function () { setTheme(b.getAttribute("data-set-theme")); });
       });
       if ("MutationObserver" in window) {
         // Legacy fallback only, scoped to dynamic regions (not whole body);
@@ -4980,7 +5015,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'hala-app-v14';
+      var APP_SW_CACHE = 'hala-app-v15';
       // The update button occupies the install button's slot: it appears
       // there only when a genuinely newer version exists, and after the
       // update + reload it hides again and the install button returns
