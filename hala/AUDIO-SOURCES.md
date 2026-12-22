@@ -25,19 +25,20 @@ described as native-speaker Lingua Libre recordings.
 No speaker, source URL, or licence record exists locally (encoder tag
 only). Any Lingua Libre attribution for these is currently unverified.
 
-### es-111–es-230 (lessons es-12–es-23) — AI-generated, documented
+### es-111–es-290 (lessons es-12–es-29) — AI-generated, documented
 Generated 2026-12-22 with Google Translate TTS via gTTS (lang="es", Spanish
 voice), at Ahmed's request to complete A1 content. Machine-generated speech,
 not native-speaker recordings; labelled as such in the app audio note.
 Generator: gTTS (Google Translate text-to-speech). Terms: Google Translate
 TTS output terms apply; no native-speaker claim is made.
 
-### Spanish dialect
-Not documented. Nothing local states whether the recordings use seseo
-(c/z as “s”) or Peninsular θ (c/z as “th”); the written pronunciation
-guides are mixed and are not recording evidence. The app therefore
-labels the guide approximate and the recordings’ variety unspecified,
-pending a listening check on c/z items or source records.
+### Spanish dialect — model decision (v5, راشد review)
+The app's model variety is **Castilian (Spain) Spanish**: vosotros is
+taught (vais, queréis, podéis) alongside ustedes, and c/z before e/i is
+pronounced θ (“th”). The Arabic pronunciation guide follows this model.
+The older recordings' (es-001–es-110) actual variety remains undocumented
+and may differ; the gTTS clips (es-111–es-290) are generated speech.
+Honest labelling stays until source records/listening checks resolve it.
 
 ## Outstanding verification tasks
 1. Identify the generator and terms for es-001–es-050; source/licence
@@ -279,3 +280,63 @@ pending a listening check on c/z items or source records.
 | es-228 | es-23 | Me levanto a las seis | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-229 | es-23 | Trabajo de lunes a viernes por la mañana | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-230 | es-23 | ¿Te gusta el café con leche? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-231 | es-24 | ¿Cómo se deletrea su apellido? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-232 | es-24 | Se deletrea: a, hache, eme, e, de | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-233 | es-24 | Soy profesor / profesora | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-234 | es-24 | Soy estudiante | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-235 | es-24 | Mi dirección es la calle Mayor, número diez | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-236 | es-24 | Mi correo electrónico es ahmed@ejemplo.es | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-237 | es-24 | Nací el cinco de mayo de mil novecientos ochenta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-238 | es-24 | Estoy casado / casada; estoy soltero / soltera | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-239 | es-24 | Rellene este formulario, por favor: nombre y apellidos | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-240 | es-24 | Trabajo en una oficina | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-241 | es-25 | cuarenta, sesenta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-242 | es-25 | setenta, ochenta, noventa | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-243 | es-25 | doscientos | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-244 | es-25 | Hoy es lunes | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-245 | es-25 | Hoy es el veintidós de diciembre | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-246 | es-25 | Son las tres en punto | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-247 | es-25 | Son las tres y cuarto / y media | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-248 | es-25 | Son las tres menos cuarto | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-249 | es-25 | Mi cumpleaños es el cinco de mayo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-250 | es-25 | Mi número es el seis, uno, dos, tres, cuatro, cinco, seis, siete, ocho | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-251 | es-26 | Hace frío | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-252 | es-26 | Hace calor | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-253 | es-26 | Hace sol | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-254 | es-26 | Está nublado | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-255 | es-26 | Llueve | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-256 | es-26 | Siga todo recto | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-257 | es-26 | Pare aquí | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-258 | es-26 | Firme aquí | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-259 | es-26 | Quisiera un café, por favor. ¿Me trae la cuenta? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-260 | es-26 | Hay mucho ruido, mucha gente, muchos coches y muchas tiendas, pero poco tiempo, poca agua, pocos parques y pocas plazas | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-261 | es-27 | He viajado a España | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-262 | es-27 | ¿Has estado en Madrid? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-263 | es-27 | Nunca he probado la paella | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-264 | es-27 | Ya he terminado | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-265 | es-27 | Todavía no he comido | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-266 | es-27 | Esta semana he trabajado mucho | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-267 | es-27 | hablado, comido, vivido | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-268 | es-27 | hecho, visto, escrito | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-269 | es-27 | He hablado con mi familia hoy | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-270 | es-27 | ¿Has visto esta película? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-271 | es-28 | Querida Ana | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-272 | es-28 | Un abrazo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-273 | es-28 | Cerrado los lunes | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-274 | es-28 | Abierto de nueve a dos | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-275 | es-28 | Menú del día | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-276 | es-28 | Primer plato | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-277 | es-28 | La cuenta, por favor | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-278 | es-28 | El tren sale a las tres | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-279 | es-28 | Querida Ana: estoy en Madrid y estoy muy bien. Un abrazo, Ahmed. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-280 | es-28 | Según el aviso, la tienda está abierta de nueve a dos | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-281 | es-29 | ¿Cómo te llamas? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-282 | es-29 | ¿De dónde eres? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-283 | es-29 | ¿Cuántos años tienes? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-284 | es-29 | ¿Dónde vives? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-285 | es-29 | ¿En qué trabajas? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-286 | es-29 | ¿Tienes hermanos? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-287 | es-29 | ¿Qué te gusta hacer? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-288 | es-29 | ¿Has viajado a España? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-289 | es-29 | Soy de Egipto, tengo treinta años y vivo en Alejandría | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-290 | es-29 | Trabajo en una oficina y tengo dos hermanos | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |

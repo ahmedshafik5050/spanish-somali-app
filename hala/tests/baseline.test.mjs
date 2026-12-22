@@ -97,9 +97,9 @@ test('data: tracks, cards, quizzes and offline audio packs are complete', () => 
   const { run } = loadApp();
   const tracks = run('TRACKS.map(t=>({id:t.id,lessons:t.lessons.length,cards:t.lessons.reduce((n,l)=>n+l.vocab.length+l.phrases.length,0),quiz:t.lessons.reduce((n,l)=>n+l.quiz.length,0)}))');
   assert.deepEqual(JSON.parse(JSON.stringify(tracks)), [
-    { id: 'es', lessons: 23, cards: 230, quiz: 115 }]);
+    { id: 'es', lessons: 29, cards: 290, quiz: 145 }]);
   const sizes = run('AUDIO_SIZES');
-  assert.equal(Object.keys(sizes).length, 230);
+  assert.equal(Object.keys(sizes).length, 290);
   for (const track of ['es']) {
     const packs = fs.readdirSync(path.join(root, 'audio')).filter(f => f.startsWith(track + '-'));
     let count = 0;
@@ -112,7 +112,7 @@ test('data: tracks, cards, quizzes and offline audio packs are complete', () => 
         assert.ok(bytes > 1000, key);
       }
     }
-    assert.equal(count, 230);
+    assert.equal(count, 290);
   }
 });
 
@@ -349,7 +349,7 @@ test('boot cannot hang on splash: i18n changed-only, fonts non-blocking, SW cach
 
 test('start-lessons section is first in each track, all lessons in order, before topic quiz', () => {
   const a = loadApp();
-  for (const [id, count, first] of [['es', 23, 'es-1']]) {
+  for (const [id, count, first] of [['es', 29, 'es-1']]) {
     const out = a.run(`trackHTML(trackById("${id}"))`);
     const sectionAt = out.indexOf('📚 ابدأ الدروس');
     const quizAt = out.indexOf('📝 اختبار المواضيع');
@@ -519,7 +519,7 @@ test('SW install is atomic: shell failure rejects, optional failure does not', a
       match: async () => undefined };
     const fetchMock = async url => {
       const u = String(url);
-      assert.match(u, /update-check=hala-app-v4-\d+/, 'timestamped marker');
+      assert.match(u, /update-check=hala-app-v5-\d+/, 'timestamped marker');
       if (u.startsWith(failUrl)) return { ok: false, status: 500, text: async () => 'err', clone() { return this; } };
       return { ok: true, text: async () => 'FRESH', clone() { return this; } };
     };
@@ -547,10 +547,10 @@ test('update flow: numeric compare, waiting worker offline, stale shell refused'
   const a = loadApp({ fetch: async url => ({ ok: true, text: async () => swText, json: async () => ({}) }) });
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, true, 'v9 is not newer than v22');
-  swText = "const APP_CACHE = 'hala-app-v5';";
+  swText = "const APP_CACHE = 'hala-app-v6';";
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, false);
-  assert.match(a.els['update-notice-text'].textContent, /v5/);
+  assert.match(a.els['update-notice-text'].textContent, /v6/);
   // Waiting worker: button stays even if the check then fails (offline).
   const b = loadApp({ fetch: async () => { throw new Error('offline'); } });
   b.run('swRegistration = { waiting: { postMessage() {} } };');
@@ -665,7 +665,7 @@ test('SRS batch end shows remaining due count and next-batch button', () => {
   // Grade the whole first batch of 20 into the future.
   a.run(`extraState.srsQueue.forEach(x=>{progress.srs["es:"+x.card.id]={box:1,due:"2999-01-01"};});
          extraState.srsIdx=extraState.srsQueue.length; extraState.srsDone=20; render(false);`);
-  assert.match(a.app.innerHTML, /لسه عندك 210 بطاقة مستحقة/);
+  assert.match(a.app.innerHTML, /لسه عندك 270 بطاقة مستحقة/);
   assert.match(a.app.innerHTML, /كمّل الدفعة اللي بعدها/);
   assert.doesNotMatch(a.app.innerHTML, /خلصت مراجعة النهاردة/);
 });
@@ -758,8 +758,8 @@ test('English leaks fixed; generated badge; audio counter range; share restore',
   const b = loadApp();
   b.run('view={name:"extra",track:"es",mode:"dialogues"}; initExtra("es","dialogues"); render(false);');
   assert.match(b.app.innerHTML, /صوت متصفح مولّد/, 'generated dialogue badge in Arabic');
-  assert.match(html, /num >= 1 && num <= 230/);
-  assert.match(html, /من 230 صوتًا/);
+  assert.match(html, /num >= 1 && num <= 290/);
+  assert.match(html, /من 290 صوتًا/);
   assert.match(html, /shareBtn\.textContent = UI_LANG === "en" \? "🔗 Share app" : "🔗 مشاركة التطبيق";/);
   assert.match(html, /btn\.textContent = enUI \? 'Updating…' : 'جاري التحديث…';/);
   assert.match(html, /enHelp[\s\S]{0,200}To install: tap the Chrome menu/);
@@ -806,7 +806,7 @@ test('el agua, pronunciation consistency and audio provenance', () => {
   assert.match(html, /pron\.approx/);
   assert.doesNotMatch(html, /somali|Somali|صومال/i);
   const doc = fs.readFileSync(path.join(root, 'AUDIO-SOURCES.md'), 'utf8');
-  assert.equal((doc.match(/^\| es-\d{3} \|/gm) || []).length, 230);
+  assert.equal((doc.match(/^\| es-\d{3} \|/gm) || []).length, 290);
   assert.match(doc, /AI-generated/);
 });
 
@@ -911,17 +911,17 @@ test('review P2: mic consent withdraw, home lang/dir, reduced motion, APP_URL, v
   const pageVer = html.match(/APP_SW_CACHE = '(hala-app-v\d+)'/)[1];
   const swVer = sw.match(/APP_CACHE = '(hala-app-v\d+)'/)[1];
   assert.equal(pageVer, swVer);
-  assert.equal(pageVer, 'hala-app-v4');
+  assert.equal(pageVer, 'hala-app-v5');
 });
 
 test('A1 expansion: 12 new lessons, grammar/dialogues/situations, gTTS audio packs', () => {
   const a = loadApp();
-  const titles = JSON.parse(a.run('JSON.stringify(TRACKS[0].lessons.slice(11).map(l=>l.id))'));
+  const titles = JSON.parse(a.run('JSON.stringify(TRACKS[0].lessons.slice(11,23).map(l=>l.id))'));
   assert.deepEqual(titles, Array.from({length:12},(_,i)=>'es-'+(12+i)));
-  assert.equal(a.run('EXTRA.es.dialogues.length'), 10);
-  assert.equal(a.run('EXTRA.es.grammar.length'), 10);
-  assert.equal(a.run('EXTRA.es.situations.length'), 6);
-  assert.equal(a.run('EXTRA.es.grammarQuiz.length'), 16);
+  assert.equal(a.run('EXTRA.es.dialogues.length'), 14);
+  assert.equal(a.run('EXTRA.es.grammar.length'), 14);
+  assert.equal(a.run('EXTRA.es.situations.length'), 8);
+  assert.equal(a.run('EXTRA.es.grammarQuiz.length'), 24);
   assert.match(a.run('TRACKS[0].audioNote'), /Google Translate TTS/);
   assert.match(a.run('TRACKS[0].tagline'), /A1/);
   for (let n = 12; n <= 23; n++) {
@@ -929,4 +929,30 @@ test('A1 expansion: 12 new lessons, grammar/dialogues/situations, gTTS audio pac
     assert.equal(Object.keys(pkg).length, 10);
     for (const v of Object.values(pkg)) assert.match(v, /^data:audio\/mpeg;base64,/);
   }
+});
+
+test('v5 Rashid fixes: 6 new units, phone/zapatos/grammar fixes, A1 performance check', () => {
+  const a = loadApp();
+  const ids = JSON.parse(a.run('JSON.stringify(TRACKS[0].lessons.slice(23).map(l=>l.id))'));
+  assert.deepEqual(ids, ['es-24','es-25','es-26','es-27','es-28','es-29']);
+  assert.equal(a.run('EXTRA.es.dialogues.length'), 14);
+  assert.equal(a.run('EXTRA.es.grammar.length'), 14);
+  assert.equal(a.run('EXTRA.es.situations.length'), 8);
+  assert.equal(a.run('EXTRA.es.grammarQuiz.length'), 24);
+  assert.match(html, /Mi número empieza por cero diez/);
+  assert.doesNotMatch(html, /Mi número es el cero diez/);
+  assert.match(html, /la estación de metro/);
+  assert.doesNotMatch(html, /la parada del metro/);
+  assert.match(html, /أدوات الملكية والإشارة/);
+  assert.match(html, /الأحذية دي غالية/);
+  assert.match(html, /vosotros/);
+  assert.match(html, /a1check/);
+  assert.match(html, /مش شهادة CEFR/);
+  for (let n = 24; n <= 29; n++) {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'audio', 'es-' + n + '.json'), 'utf8'));
+    assert.equal(Object.keys(pkg).length, 10);
+  }
+  a.run('view={name:"extra",track:"es",mode:"a1check"}; initExtra("es","a1check"); render(false);');
+  assert.match(a.app.innerHTML, /فحص A1 النهائي/);
+  assert.match(a.app.innerHTML, /Fecha de nacimiento/);
 });

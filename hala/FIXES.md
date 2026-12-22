@@ -52,3 +52,14 @@ Ahmed instructed: accept راشد's notes and implement them. No P0 was found.
 2. Native-speaker review of Spanish content/pronunciation guides.
 3. Ahmed's on-device test (install, audio, mic, update from v1).
 4. Cloudflare `hala-espani.pages.dev` deploy + live header verification.
+
+## v5 — راشد v4 review (2026-12-22)
+- P1-1 phone: «Mi número empieza por cero diez» + fictional full-number dictation digit-by-digit (es-25). ✅
+- P1-2 calendar: es-25 الأرقام والرزنامة — 7 weekdays, 12 months, dates, clock (en punto/y cuarto/y media/menos cuarto), birthday. ✅
+- P1-3 numbers: 40/60/70/80/90, hundreds, applied age/phone/price. ✅
+- P1-4 personal info: es-24 alphabet + spelling, profession, address, email, birthdate, marital status, form. ✅
+- P1-5 performance gate: «فحص A1 النهائي (أداء)» section — oral intro (mic), new questions, free writing 4–5 sentences + model, personal form, notice/menu reading MCQ, new listening recording MCQ; honest labelling (not CEFR, mic assistive). ✅
+- P1-6 dialect: Castilian model adopted; vosotros vs ustedes grammar; noted in app + AUDIO-SOURCES.md. ✅
+- P2: zapatos plural translation; أدوات الملكية والإشارة + nuestro/vuestro agreement; mucho/poco forms; weather unit es-26 (hacer/estar); usted polite forms + tú counterparts; los probadores/talla mediana pre-taught; la estación de metro. ✅
+- New units es-24..es-29 (alphabet/personal data, numbers/calendar, weather/city, pretérito perfecto intro, messages/reading, performance review): 29 lessons/290 cards, gTTS audio es-231..290 labelled AI-generated.
+- Open gates: es-001–110 audio rights/source, native-speaker review, Ahmed device test.
