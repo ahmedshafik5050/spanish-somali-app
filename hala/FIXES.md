@@ -71,3 +71,22 @@ Ahmed instructed: accept راشد's notes and implement them. No P0 was found.
 - P2: listening label «قراءة جديدة مولّدة من المتصفح»; findVoiceFor prefers es-ES + one-time other-region warning toast; phone dictation «Mi número es: seis, uno…» (audio es-250 regenerated gTTS); ustedes formal-plural-in-Spain vs vosotros informal note (grammar + dialect strings AR/EN); doscientas personas explanation (personas grammatically feminine); unified term «الماضي المركب القريب (pretérito perfecto)»; nací → «Mi fecha de nacimiento es…» (audio es-237 regenerated gTTS); README 29/290 + AUDIO-SOURCES index 290 + audit date 2026-12-22. ✅
 - Totals unchanged: 29 lessons/290 cards, 14 dialogues, 14 grammar, 8 situations.
 - Open gates: audio redistribution rights (all groups), native Castilian teacher review, Ahmed device test.
+
+## v8 — grammar & verb conjugation expansion (2026-12-22, Ahmed step 1 of 4)
+- New «القواعد وتصريف الأفعال» section: present-tense tables for 35 verbs
+  (regular -ar/-er/-ir models, stem-changing e→ie/o→ue/e→i, 13 irregulars,
+  reflexive, gustar/encantar/doler, haber for pretérito perfecto) with
+  Castilian vosotros, Arabic/English meanings and example sentences.
+- Interactive trainer: group filter, MCQ / type-the-form / fill-the-blank
+  (20 curated sentences), instant correction with explanation, session
+  score/streak, saved progress under progress.verbs (validator + import
+  merge; existing progress keys untouched).
+- Grammar topics 14→17: prepositions a/de/en/con/para/por, object pronouns
+  me/te/lo/la/le, comparisons más…que/mejor/el más…; grammar quiz 24→30.
+  Arabic + English throughout.
+- Audio: verb examples use browser speech synthesis (es-ES preferred),
+  labelled generated in-app; no new recorded clips, so AUDIO-SOURCES
+  per-clip index unchanged.
+- Tests 44/44. Open gates unchanged: audio redistribution rights, native
+  Castilian teacher review, Ahmed device test. Steps 2–4 (dialogues/
+  listening, speaking/writing/reading/cumulative tests, vocabulary) pending.

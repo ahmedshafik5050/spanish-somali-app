@@ -2,9 +2,10 @@
 
 Scope: only entries with a local source record are stated as fact.
 “Not recorded / unverified” marks a real gap — nothing here invents a
-speaker, licence, or dialect. Last audited: 2026-12-22 (v6).
-Dialogue full-readings are browser speech synthesis, labelled as such in
-the app, and are not recordings.
+speaker, licence, or dialect. Last audited: 2026-12-22 (v8).
+Dialogue full-readings and verb-conjugation example sentences (v8) are
+browser speech synthesis (es-ES voice preferred), labelled as generated
+in the app, and are not recordings; no new clips were added in v8.
 
 > **OPEN LAUNCH GATE (راشد review, 2026-12-22):** audio rights/source are
 > unresolved — es-001–es-050 are AI-generated with generator/terms unknown,

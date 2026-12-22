@@ -519,7 +519,7 @@ test('SW install is atomic: shell failure rejects, optional failure does not', a
       match: async () => undefined };
     const fetchMock = async url => {
       const u = String(url);
-      assert.match(u, /update-check=hala-app-v7-\d+/, 'timestamped marker');
+      assert.match(u, /update-check=hala-app-v8-\d+/, 'timestamped marker');
       if (u.startsWith(failUrl)) return { ok: false, status: 500, text: async () => 'err', clone() { return this; } };
       return { ok: true, text: async () => 'FRESH', clone() { return this; } };
     };
@@ -547,10 +547,10 @@ test('update flow: numeric compare, waiting worker offline, stale shell refused'
   const a = loadApp({ fetch: async url => ({ ok: true, text: async () => swText, json: async () => ({}) }) });
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, true, 'v9 is not newer than v22');
-  swText = "const APP_CACHE = 'hala-app-v8';";
+  swText = "const APP_CACHE = 'hala-app-v9';";
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, false);
-  assert.match(a.els['update-notice-text'].textContent, /v8/);
+  assert.match(a.els['update-notice-text'].textContent, /v9/);
   // Waiting worker: button stays even if the check then fails (offline).
   const b = loadApp({ fetch: async () => { throw new Error('offline'); } });
   b.run('swRegistration = { waiting: { postMessage() {} } };');
@@ -911,7 +911,7 @@ test('review P2: mic consent withdraw, home lang/dir, reduced motion, APP_URL, v
   const pageVer = html.match(/APP_SW_CACHE = '(hala-app-v\d+)'/)[1];
   const swVer = sw.match(/APP_CACHE = '(hala-app-v\d+)'/)[1];
   assert.equal(pageVer, swVer);
-  assert.equal(pageVer, 'hala-app-v7');
+  assert.equal(pageVer, 'hala-app-v8');
 });
 
 test('A1 expansion: 12 new lessons, grammar/dialogues/situations, gTTS audio packs', () => {
@@ -919,9 +919,9 @@ test('A1 expansion: 12 new lessons, grammar/dialogues/situations, gTTS audio pac
   const titles = JSON.parse(a.run('JSON.stringify(TRACKS[0].lessons.slice(11,23).map(l=>l.id))'));
   assert.deepEqual(titles, Array.from({length:12},(_,i)=>'es-'+(12+i)));
   assert.equal(a.run('EXTRA.es.dialogues.length'), 14);
-  assert.equal(a.run('EXTRA.es.grammar.length'), 14);
+  assert.equal(a.run('EXTRA.es.grammar.length'), 17);
   assert.equal(a.run('EXTRA.es.situations.length'), 8);
-  assert.equal(a.run('EXTRA.es.grammarQuiz.length'), 24);
+  assert.equal(a.run('EXTRA.es.grammarQuiz.length'), 30);
   assert.match(a.run('TRACKS[0].audioNote'), /Google Translate TTS/);
   assert.match(a.run('TRACKS[0].tagline'), /A1/);
   for (let n = 12; n <= 23; n++) {
@@ -936,9 +936,9 @@ test('v5 Rashid fixes: 6 new units, phone/zapatos/grammar fixes, A1 performance 
   const ids = JSON.parse(a.run('JSON.stringify(TRACKS[0].lessons.slice(23).map(l=>l.id))'));
   assert.deepEqual(ids, ['es-24','es-25','es-26','es-27','es-28','es-29']);
   assert.equal(a.run('EXTRA.es.dialogues.length'), 14);
-  assert.equal(a.run('EXTRA.es.grammar.length'), 14);
+  assert.equal(a.run('EXTRA.es.grammar.length'), 17);
   assert.equal(a.run('EXTRA.es.situations.length'), 8);
-  assert.equal(a.run('EXTRA.es.grammarQuiz.length'), 24);
+  assert.equal(a.run('EXTRA.es.grammarQuiz.length'), 30);
   assert.match(html, /Mi número empieza por cero diez/);
   assert.doesNotMatch(html, /Mi número es el cero diez/);
   assert.match(html, /la estación de metro/);
@@ -1004,4 +1004,46 @@ test('v6 Rashid final fixes: numbers drill, free-speech A1, voice preference, la
   a.run('view={name:"extra",track:"es",mode:"a1check"}; initExtra("es","a1check"); render(false);');
   assert.match(a.app.innerHTML, /data-a1-speak/);
   assert.match(a.app.innerHTML, /a1-transcript/);
+});
+
+test('v8 grammar & conjugation: verb tables, trainer, progress, new topics', () => {
+  const a = loadApp();
+  assert.equal(a.run('EXTRA.es.verbs.length'), 35);
+  assert.equal(a.run('EXTRA.es.verbSentences.length'), 20);
+  const forms = id => JSON.parse(a.run(`JSON.stringify(EXTRA.es.verbs.find(v=>v[0]==="${id}")[4].split(","))`));
+  assert.deepEqual(forms('hablar'), ['hablo','hablas','habla','hablamos','habláis','hablan']);
+  assert.deepEqual(forms('querer'), ['quiero','quieres','quiere','queremos','queréis','quieren']);
+  assert.deepEqual(forms('poder'), ['puedo','puedes','puede','podemos','podéis','pueden']);
+  assert.deepEqual(forms('pedir'), ['pido','pides','pide','pedimos','pedís','piden']);
+  assert.deepEqual(forms('ser'), ['soy','eres','es','somos','sois','son']);
+  assert.deepEqual(forms('ir'), ['voy','vas','va','vamos','vais','van']);
+  assert.deepEqual(forms('levantarse'), ['me levanto','te levantas','se levanta','nos levantamos','os levantáis','se levantan']);
+  assert.deepEqual(forms('haber (pretérito perfecto)'), ['he','has','ha','hemos','habéis','han']);
+  for (const v of JSON.parse(a.run('JSON.stringify(EXTRA.es.verbs)'))) {
+    assert.equal(v[4].split(',').length, 6, v[0]);
+    assert.ok(v[1] && v[2] && v[5] && v[6] && v[7], v[0]);
+  }
+  // trainer renders and answering records progress once
+  a.run('view={name:"extra",track:"es",mode:"verbs"}; initExtra("es","verbs"); render(false);');
+  assert.match(a.app.innerHTML, /مدرب التصريف/);
+  assert.match(a.app.innerHTML, /جداول التصريف/);
+  assert.match(a.app.innerHTML, /data-verb-group="irregular"/);
+  a.run('extraState.verbQ={type:"mcq",verb:EXTRA.es.verbs[0],pronoun:"yo",answer:"hablo",options:["hablo","hablas"],explain:"x"}; extraState.verbChoice=null; extraState.verbCounted=false; render(false);');
+  a.click({ '[data-verb-answer]': a.btn({ 'data-verb-answer': '0' }) });
+  assert.equal(a.run('progress.verbs.attempts'), 1);
+  assert.equal(a.run('progress.verbs.correct'), 1);
+  assert.equal(a.run('extraState.verbStreak'), 1);
+  // progress validator + merge keep verbs, drop bad numbers non-strict
+  const cleaned = JSON.parse(a.run('JSON.stringify(cleanProgressData({lessons:{},known:{},verbs:{attempts:5,correct:9,bestStreak:3}},false).verbs)'));
+  assert.deepEqual(cleaned, { attempts: 5, correct: 5, bestStreak: 3, updatedAt: null });
+  const merged = JSON.parse(a.run('JSON.stringify(mergeProgress({verbs:{attempts:2,correct:1,bestStreak:1}},{verbs:{attempts:7,correct:5,bestStreak:4}}).verbs)'));
+  assert.equal(merged.attempts, 7); assert.equal(merged.correct, 5); assert.equal(merged.bestStreak, 4);
+  // new grammar topics + quiz in both languages
+  assert.equal(a.run('EXTRA.es.grammar.length'), 17);
+  assert.equal(a.run('EXTRA.es.grammarQuiz.length'), 30);
+  assert.match(html, /حروف الجر: a \/ de \/ en \/ con \/ para \/ por/);
+  assert.match(html, /المقارنة والتفضيل/);
+  a.run('setUILang("en"); view={name:"extra",track:"es",mode:"verbs"}; initExtra("es","verbs"); render(false);');
+  assert.match(a.app.innerHTML, /Conjugation trainer/);
+  assert.match(a.app.innerHTML, /Conjugation tables/);
 });
