@@ -519,7 +519,7 @@ test('SW install is atomic: shell failure rejects, optional failure does not', a
       match: async () => undefined };
     const fetchMock = async url => {
       const u = String(url);
-      assert.match(u, /update-check=hala-app-v11-\d+/, 'timestamped marker');
+      assert.match(u, /update-check=hala-app-v12-\d+/, 'timestamped marker');
       if (u.startsWith(failUrl)) return { ok: false, status: 500, text: async () => 'err', clone() { return this; } };
       return { ok: true, text: async () => 'FRESH', clone() { return this; } };
     };
@@ -911,7 +911,7 @@ test('review P2: mic consent withdraw, home lang/dir, reduced motion, APP_URL, v
   const pageVer = html.match(/APP_SW_CACHE = '(hala-app-v\d+)'/)[1];
   const swVer = sw.match(/APP_CACHE = '(hala-app-v\d+)'/)[1];
   assert.equal(pageVer, swVer);
-  assert.equal(pageVer, 'hala-app-v11');
+  assert.equal(pageVer, 'hala-app-v12');
 });
 
 test('A1 expansion: 12 new lessons, grammar/dialogues/situations, gTTS audio packs', () => {
@@ -1213,8 +1213,58 @@ test('v11 vocabulary expansion: 12 new lessons, no duplicate headwords, exam poo
   // question repeated in the es-29 performance review.
   assert.equal(heads.length - new Set(heads).size, 2, 'duplicate Spanish headwords');
   assert.equal(a.run('allCards(TRACKS[0]).length'), 410);
-  assert.match(html, /hala-app-v11/);
+  assert.match(html, /hala-app-v12/);
   assert.match(html, /111-410/);
   const audioDoc = fs.readFileSync(path.join(root, 'AUDIO-SOURCES.md'), 'utf8');
   assert.match(audioDoc, /es-111–es-410 \(lessons es-12–es-41\)/);
+});
+
+test('v12 Rashid fixes: gustar logic, listening, mic toggle, learnerSpeaker, ayer/perfecto, P2s', () => {
+  const a = loadApp();
+  // gustar trainer: indirect pronoun or gusta/gustan agreement, never subject conjugation
+  for (let i = 0; i < 60; i++) {
+    const q = JSON.parse(a.run('JSON.stringify(makeVerbQuestion("es","gustar"))'));
+    assert.ok(q.prompt.includes('___'), q.prompt);
+    assert.ok(['me','te','le','nos','os','les','gusta','gustan','encanta','encantan','duele','duelen'].includes(q.answer), q.answer);
+    assert.ok(q.options.includes(q.answer));
+    assert.doesNotMatch(q.prompt, /conjugate|صرّف/);
+  }
+  // every dialogue has an explicit learner with lines (role-play never 0/0)
+  const dlgs = JSON.parse(a.run('JSON.stringify(EXTRA.es.dialogues.map(d=>({id:d.id,who:d.learnerSpeaker,n:d.lines.filter(ln=>isLearnerLine(d,ln)).length})))'));
+  assert.equal(dlgs.length, 24);
+  for (const d of dlgs) { assert.ok(d.who, d.id); assert.ok(d.n >= 2, d.id + ' learner lines ' + d.n); }
+  // listening: answerable + neutral + non-revealing TF
+  const lis = JSON.parse(a.run('JSON.stringify(EXTRA.es.listening)'));
+  assert.equal(lis[17][0], 'Sara prepara la cena.');
+  assert.match(lis[5][1], /الشخص منين/);
+  assert.equal(lis[7][5], 1); assert.match(lis[7][1], /تلاتة/);
+  assert.equal(lis[14][5], 1); assert.match(lis[14][1], /مشمس/);
+  // ayer never with pretérito perfecto in models
+  for (const bad of ['Ayer me he','Ayer he ','Ayer hemos']) assert.ok(!html.includes(bad), bad);
+  assert.match(html, /Hoy hemos visitado la Alhambra/);
+  // P2s
+  assert.match(html, /Biblioteca Municipal\\nAbierta de lunes/);
+  assert.match(html, /Cerrada los domingos/);
+  assert.match(html, /mi número empieza por seis, uno, dos/);
+  assert.match(html, /Mi número de teléfono es: seis, uno, dos, tres, cuatro, cinco, seis, siete, ocho/);
+  assert.doesNotMatch(html, /تجاهل الهمزات/);
+  assert.match(html, /تجاهل علامات النبر/);
+  a.run('view={name:"extra",track:"es",mode:"listenlab"}; initExtra("es","listenlab");');
+  assert.equal(a.run('extraState.dictAccents'), false, 'exact dictation correction by default');
+  // free-speech mic is a start/stop toggle with visible state
+  const b = loadApp({ seed: { 'hala-settings-v1': JSON.stringify({ micConsent: true }) } });
+  b.run('window.__sr=[]; window.SpeechRecognition=function(){window.__sr.push(this);this.started=0;this.stopped=0;};' +
+        'window.SpeechRecognition.prototype.start=function(){this.started++;};' +
+        'window.SpeechRecognition.prototype.stop=function(){this.stopped++; if(this.onend)this.onend();};');
+  b.run('window.__btn={classList:{toggle(c,on){this._r=on;}},setAttribute(k,v){this[k]=v;},style:{},textContent:"🎙️"};');
+  b.run('startFreeSpeech("a1-transcript", window.__btn);');
+  assert.equal(b.run('window.__sr.length'), 1);
+  assert.equal(b.run('window.__sr[0].started'), 1);
+  assert.equal(b.run('window.__btn.textContent'), '⏹️');
+  assert.equal(b.run('window.__btn["aria-pressed"]'), 'true');
+  b.run('startFreeSpeech("a1-transcript", window.__btn);');
+  assert.equal(b.run('window.__sr.length'), 1, 'second press must not start a new session');
+  assert.equal(b.run('window.__sr[0].stopped'), 1, 'second press stops');
+  assert.equal(b.run('activeRecognition'), null);
+  assert.equal(b.run('window.__btn.textContent'), '🎙️');
 });

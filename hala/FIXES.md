@@ -160,3 +160,31 @@ Ahmed instructed: accept راشد's notes and implement them. No P0 was found.
 - Tests updated for new totals + v11 content test. Open gates unchanged:
   audio redistribution rights, native Castilian teacher review, Ahmed
   device test.
+
+## v12 — Rashid v11 review fixes (2026-12-22)
+- P1 gustar-type trainer: gustar/encantar/doler no longer drilled as
+  subject conjugation. Trainer + cumulative exam now drill indirect
+  pronouns (me/te/le/nos/os/les) and gusta/gustan-type agreement with
+  the thing liked; tables label rows by indirect pronoun with an
+  agreement note.
+- P1 listening: «Yo preparo la cena» → «Sara prepara la cena» (answerable
+  from audio); audited all 18 items and neutralised gendered prompts.
+- P1 free-speech mic is now a start/stop toggle: second press calls
+  stop() instead of starting a new session, with visible recording
+  state (⏹️, red pulsing button, aria-pressed).
+- P1 role-play: explicit learnerSpeaker on all 24 dialogues (أنت/أحمد/
+  عمر/كريم/سارة as appropriate) + isLearnerLine(); no dialogue shows 0/0.
+- P1 pretérito perfecto with ayer removed everywhere (speaking topic,
+  postcard starter/model, sentence building, reading postcard): context
+  changed to Hoy/Esta semana keeping the perfect tense.
+- P1 audio rights: documentation unchanged and honest; no licences
+  invented — redistribution gate remains open.
+- P2: rd-notice Biblioteca «Abierta/Cerrada» (also A1-check clinic);
+  listening true/false statements no longer repeat the audio (meeting
+  at three / sunny winter = false); neutral «الشخص منين وعايش فين؟»;
+  phone models use «empieza por…» or a full clearly-fictional number;
+  dictation exact correction is now the default, accent tolerance is
+  opt-in and labelled «تجاهل علامات النبر».
+- Version hala-app-v12 (index + sw matching); tests 48/48 (new v12 test).
+  Open gates unchanged: audio redistribution rights, native Castilian
+  teacher review, Ahmed device test (mic toggle especially).

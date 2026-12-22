@@ -211,7 +211,7 @@
       }
       .tool-btn{min-height:44px;border-radius:14px;padding:0 16px;border:1px solid var(--border);background:var(--surface);font-size:15px;font-weight:700;color:var(--text)}
       .tool-btn:disabled{opacity:.55}
-      .mic-btn{width:44px;height:44px;border-radius:999px;border:1px solid var(--border);background:var(--surface-alt);font-size:19px;flex-shrink:0}
+      .mic-btn{width:44px;height:44px;border-radius:999px;border:1px solid var(--border);background:var(--surface-alt);font-size:19px;flex-shrink:0}.mic-btn.recording{background:#c0392b;color:#fff;animation:micpulse 1.2s infinite}@keyframes micpulse{0%,100%{box-shadow:0 0 0 0 rgba(192,57,43,.5)}50%{box-shadow:0 0 0 8px rgba(192,57,43,0)}}
       .word-chip{min-height:44px;border-radius:999px;padding:0 16px;border:1px solid var(--border);background:var(--surface-alt);font-size:17px;font-weight:700;direction:ltr}
       .word-chip:disabled{opacity:.35}
       .settings-grid{display:grid;gap:10px;margin-top:12px}
@@ -1887,7 +1887,25 @@
       /* Free-speech A1 check: transcribe whatever the learner says,
          with NO fixed-sentence comparison. The transcript is approximate
          browser recognition, not a pronunciation grade. */
-      function startFreeSpeech(targetId) {
+      var freeSpeechBtn = null;
+      function setFreeSpeechBtn(btn, on) {
+        if (!btn) return;
+        btn.classList.toggle("recording", !!on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.setAttribute("aria-label", on ? "إيقاف الميكروفون" : "كلام حر بالميكروفون");
+        btn.textContent = on ? "⏹️" : "🎙️";
+        btn.style.background = on ? "#c0392b" : "";
+        btn.style.color = on ? "#fff" : "";
+      }
+      function startFreeSpeech(targetId, btn) {
+        if (activeRecognition && activeRecognition._freeSpeech) {
+          var stopping = activeRecognition;
+          activeRecognition = null;
+          setFreeSpeechBtn(freeSpeechBtn, false); freeSpeechBtn = null;
+          try { stopping.stop(); } catch (e) {}
+          showToast("وقفت الميكروفون ⏹️ النص اللي المتصفح فهمه ظاهر تحت.");
+          return;
+        }
         var settings = loadSettings();
         if (settings.micConsent !== true) {
           var allowed = window.confirm(t("mic.privacy"));
@@ -1902,7 +1920,10 @@
         }
         stopCurrentSound();
         var rec = new SR();
+        rec._freeSpeech = true;
         activeRecognition = rec;
+        freeSpeechBtn = btn || null;
+        setFreeSpeechBtn(freeSpeechBtn, true);
         rec.lang = "es-ES";
         try { if ("processLocally" in rec) rec.processLocally = true; } catch (e) {}
         rec.interimResults = true;
@@ -1923,7 +1944,7 @@
           if (extraState) extraState.skillTranscript = shown;
         };
         rec.onerror = function (e) {
-          if (activeRecognition === rec) activeRecognition = null;
+          if (activeRecognition === rec) { activeRecognition = null; setFreeSpeechBtn(freeSpeechBtn, false); freeSpeechBtn = null; }
           if (e.error === "aborted" || e.error === "no-speech") return;
           if (e.error === "not-allowed" || e.error === "service-not-allowed") showToast("الميكروفون مرفوض. اسمح للمتصفح باستخدام الميكروفون من إعدادات الموقع وجرّب تاني.");
           else if (e.error === "language-not-supported") showToast("المتصفح لا يدعم التعرف الصوتي للإسبانية حاليًا على الجهاز ده.");
@@ -1931,11 +1952,11 @@
           else showToast("ما سمعتش حاجة واضحة. قرّب من الميكروفون وجرّب تاني.");
         };
         rec.onend = function () {
-          if (activeRecognition === rec) activeRecognition = null;
+          if (activeRecognition === rec) { activeRecognition = null; setFreeSpeechBtn(freeSpeechBtn, false); freeSpeechBtn = null; }
           if (finalText.trim()) showToast("خلصت ✅ النص اللي المتصفح فهمه ظاهر تحت — ده تفريغ تقريبي لفهم المتصفح، مش تقييم لنطقك.");
         };
         try { rec.start(); } catch (e) {
-          if (activeRecognition === rec) activeRecognition = null;
+          if (activeRecognition === rec) { activeRecognition = null; setFreeSpeechBtn(freeSpeechBtn, false); freeSpeechBtn = null; }
           showToast("تعذر تشغيل الميكروفون دلوقتي. جرّب تاني.");
         }
       }
@@ -2721,55 +2742,55 @@
       var EXTRA = {
         es: {
           dialogues: [
-            { id:"es-dlg-restaurant", title:"في المطعم", lines:[
+            { id:"es-dlg-restaurant", title:"في المطعم", learnerSpeaker:"أنت", lines:[
               ["النادل","Buenas tardes. ¿Qué quiere comer?","بويناس تارديس. كيه كييره كومير؟","مساء الخير. ماذا تريد أن تأكل؟"],
               ["أنت","Quiero pollo con arroz, por favor.","كييرو بويو كون أروس، بور فابور","أريد دجاجًا مع الأرز، من فضلك."],
               ["النادل","¿Y para beber?","إي بارا بيبير؟","وماذا للشرب؟"],
               ["أنت","Un vaso de agua, gracias.","أون باسو دي أغوا، غراسياس","كوب ماء، شكرًا."],
               ["النادل","Muy bien. Enseguida se lo traigo.","موي بيان. إنسيغيدا سي لو ترايغو","حسنًا جدًا. سأحضره لك فورًا."],
               ["أنت","Perfecto, muchas gracias.","بيرفيكتو، موتشاس غراسياس","ممتاز، شكرًا جزيلًا."]]},
-            { id:"es-dlg-doctor", title:"عند الدكتور", lines:[
+            { id:"es-dlg-doctor", title:"عند الدكتور", learnerSpeaker:"أنت", lines:[
               ["الدكتور","Buenos días. ¿Qué le pasa?","بوينوس دياس. كيه لي باسا؟","صباح الخير. ما بك؟"],
               ["أنت","Me duele la cabeza desde ayer.","مي دويليه لا كابيثا ديسدي أيير","رأسي يؤلمني منذ أمس."],
               ["الدكتور","¿Tiene fiebre también?","تيينيه فييبريه تامبيين؟","هل عندك حمى أيضًا؟"],
               ["أنت","Sí, un poco. Estoy muy cansado.","سي، أون بوكو. إستوي موي كانسادو","نعم، قليلًا. أنا متعب جدًا."],
               ["الدكتور","Descanse y tome esta medicina dos veces al día.","ديسكانسيه إي توميه إستا ميديسينا دوس بيثيس أل ديا","استرح وخذ هذا الدواء مرتين في اليوم."],
               ["أنت","De acuerdo, doctor. Muchas gracias.","دي أكويردو، دوكتور. موتشاس غراسياس","حاضر يا دكتور. شكرًا جزيلًا."]]},
-            { id:"es-dlg-bank", title:"في البنك والمصلحة الحكومية", lines:[
+            { id:"es-dlg-bank", title:"في البنك والمصلحة الحكومية", learnerSpeaker:"أنت", lines:[
               ["الموظف","Buenos días. ¿En qué puedo ayudarle?","بوينوس دياس. إن كيه بويدو أيودارليه؟","صباح الخير. كيف أستطيع مساعدتك؟"],
               ["أنت","Quiero abrir una cuenta, por favor.","كييرو أبرير أونا كوينتا، بور فابور","أريد فتح حساب، من فضلك."],
               ["الموظف","Necesito su pasaporte y un comprobante de domicilio.","نيسيسيتو سو باسابورتيه إي أون كومبروبانتيه دي دوميسيليو","أحتاج جواز سفرك وإثبات سكن."],
               ["أنت","Aquí tiene los documentos.","أكي تيينيه لوس دوكومينتوس","تفضل، هذه هي المستندات."],
               ["الموظف","Firme aquí, por favor.","فيرميه أكي، بور فابور","وقّع هنا من فضلك."],
               ["أنت","¿Cuándo estará lista la tarjeta?","كواندو إستارا ليستا لا تارخيتا؟","متى ستكون البطاقة جاهزة؟"]]},
-            { id:"es-dlg-neighbour", title:"مع الجيران والمواصلات", lines:[
+            { id:"es-dlg-neighbour", title:"مع الجيران والمواصلات", learnerSpeaker:"أنت", lines:[
               ["الجار","Hola, soy tu vecino. ¿Cómo estás?","أولا، سوي تو بيثينو. كومو إستاس؟","مرحبًا، أنا جارك. كيف حالك؟"],
               ["أنت","Muy bien, gracias. ¿Y tú?","موي بيان، غراسياس. إي تو؟","بخير جدًا، شكرًا. وأنت؟"],
               ["الجار","Bien. ¿Vas al trabajo en autobús?","بيان. باس أل تراباخو إن أوتوبوس؟","بخير. هل تذهب إلى العمل بالحافلة؟"],
               ["أنت","Sí, tomo el autobús número cinco.","سي، تومو إل أوتوبوس نوميرو ثينكو","نعم، آخذ الحافلة رقم خمسة."],
               ["الجار","La parada está al final de la calle.","لا بارادا إستا أل فينال دي لا كاييه","المحطة في نهاية الشارع."],
               ["أنت","Gracias por tu ayuda. ¡Hasta luego!","غراسياس بور تو أيودا. أستا لويغو!","شكرًا لمساعدتك. إلى اللقاء!"]]},
-            {"id": "es-dlg-introducing-yourself", "title": "التعريف بنفسك بالكامل", "lines": [["أحمد", "Hola, me llamo Ahmed. ¿Y tú?", "أولا، مي يامو أحمد. إي تو؟", "أهلًا، اسمي أحمد. وانت؟"], ["سارة", "Hola, soy Sara. ¿De dónde eres?", "أولا، سوي سارا. دي دوندي إريس؟", "أهلًا، أنا سارة. انت منين؟"], ["أحمد", "Soy de Egipto y vivo en Alejandría.", "سوي دي إخيبتو إي بيبو إن أليخاندريا", "أنا من مصر وعايش في إسكندرية."], ["سارة", "¿Cuántos años tienes?", "كوانتوس آنيوس تيينيس؟", "عمرك كام سنة؟"], ["أحمد", "Tengo cuarenta y cinco años. Hablo árabe y un poco de español.", "تينغو كوارينتا إي ثينكو آنيوس. آبلو آرابي إي أون بوكو دي إسبانيول", "عمري خمسة وأربعين سنة. بتكلم عربي وشوية إسباني."], ["سارة", "¡Muy bien! Encantada de conocerte.", "موي بيين! إنكانتادا دي كونوثييرتي", "برافو! سعيدة إني اتعرفت عليك."]]},
-            {"id": "es-dlg-hobbies-weekend", "title": "الهوايات وعطلة نهاية الأسبوع", "lines": [["ليلى", "¿Qué haces en tu tiempo libre?", "كي آثيس إن تو تييمبو ليبري؟", "بتعمل إيه في وقت فراغك؟"], ["عمر", "Me gusta jugar al fútbol con mis amigos.", "مي غوستا خوغار أل فوتبول كون ميس أميغوس", "بحب ألعب كورة مع صحابي."], ["ليلى", "A mí me gusta leer y ver películas.", "أ مي مي غوستا ليير إي بير بيليكولاس", "أنا بحب القراءة ومشاهدة الأفلام."], ["عمر", "¿Te gusta la música?", "تي غوستا لا موسيكا؟", "بتحبي الموسيقى؟"], ["ليلى", "Sí, me gusta mucho. ¿Y el fin de semana?", "سي، مي غوستا موتشو. إي إل فين دي سيمانا؟", "أيوه، بحبها جدًا. وإيه أخبار الويك إند؟"], ["عمر", "El viernes juego al fútbol y el sábado descanso en casa.", "إل بييرنيس خويغو أل فوتبول إي إل سابادو ديسكانسو إن كاسا", "يوم الجمعة بلعب كورة ويوم السبت برتاح في البيت."]]},
-            {"id": "es-dlg-shopping-clothes", "title": "في محل الملابس", "lines": [["أنت", "Buenos días, busco una camisa de la talla mediana.", "بوينوس دياس، بوسكو أونا كاميسا دي لا تايا ميديانا", "صباح الخير، أبحث عن قميص مقاسه متوسط."], ["البائع", "Aquí tiene una. ¿Quiere probársela?", "أكي تييني أونا. كييري بروبارسيلا؟", "تفضّل، هذه واحدة. هل تريد تجربتها؟"], ["أنت", "Sí, gracias. ¿Dónde están los probadores?", "سي، غراسياس. دوندي إستان لوس بروبادوريس؟", "نعم، شكرًا. أين غرف القياس؟"], ["البائع", "Al fondo, a la derecha.", "أل فوندو، أ لا ديريتشا", "في آخر المحل، على اليمين."], ["أنت", "Me queda bien. ¿Cuánto cuesta?", "مي كيدا بيان. كوانتو كويستا؟", "مقاسه مناسب لي. بكم هو؟"], ["البائع", "Cuesta treinta euros. ¿En efectivo o con tarjeta?", "كويستا ترينتا إيوروس. إن إفيكتيبو أو كون تارخيتا؟", "ثمنه ثلاثون يورو. نقدًا أم بالبطاقة؟"]]},
-            {"id": "es-dlg-asking-directions", "title": "السؤال عن الاتجاهات في المدينة", "lines": [["أنت", "Perdón, ¿dónde está la estación?", "بيردون، دوندي إستا لا إستاثيون؟", "عذرًا، أين المحطة؟"], ["رجل في الشارع", "Siga todo recto por esta calle.", "سيغا تودو ريكتو بور إستا كايي", "امشِ على طول في هذا الشارع."], ["أنت", "¿Está lejos de aquí?", "إستا ليخوس دي أكي؟", "هل هي بعيدة من هنا؟"], ["رجل في الشارع", "No, está cerca, a cinco minutos.", "نو، إستا ثيركا، أ سينكو مينوتوس", "لا، إنها قريبة، على بُعد خمس دقائق."], ["أنت", "¿Giro a la izquierda o a la derecha?", "خيرو أ لا إثكييردا أو أ لا ديريتشا؟", "هل أنعطف يسارًا أم يمينًا؟"], ["رجل في الشارع", "A la izquierda, enfrente del banco.", "أ لا إثكييردا، إنفرينتي ديل بانكو", "يسارًا، أمام البنك."]]},
-            {"id": "es-dlg-planes", "title": "خطط الويك إند", "lines": [["سارة", "¿Qué vas a hacer el fin de semana?", "كي باس آ آثير إل فين دي سيمانا؟", "هتعمل إيه في الويك إند؟"], ["عمر", "Voy a visitar a mi familia el sábado", "بوي آ بيسيتار آ مي فاميليا إل سابادو", "هزور عيلتي يوم السبت"], ["سارة", "¿Y el domingo?", "إي إل دومينغو؟", "ويوم الحد؟"], ["عمر", "El domingo vamos a comer en un restaurante", "إل دومينغو باموس آ كومير إن أون ريستاورانتي", "يوم الحد هناكل في مطعم"], ["سارة", "¿Puedo venir con vosotros?", "بويدو بينير كون بوسوتروس؟", "أقدر آجي معاكم؟"], ["عمر", "¡Claro! Vamos a quedar a la una", "كلارو! باموس آ كيدار آ لا أونا", "طبعاً! هنتقابل الساعة واحدة"]]},
-            {"id": "es-dlg-llamada", "title": "مكالمة لترتيب مقابلة", "lines": [["ليلى", "Hola, ¿puedes hablar ahora?", "أولا، بويديس أبلار أأورا؟", "أهلاً، تقدر تتكلم دلوقتي؟"], ["كريم", "Sí, claro. ¿Cuándo nos vemos?", "سي، كلارو. كواندو نوس بيموس؟", "أيوه طبعاً. هنتقابل إمتى؟"], ["ليلى", "Mañana por la mañana, ¿vale?", "مانيانا بور لا مانيانا، بالي؟", "بكرة الصبح، ماشي؟"], ["كريم", "Vale. ¿Dónde quedamos?", "بالي. دوندي كيداموس؟", "ماشي. هنتقابل فين؟"], ["ليلى", "En la estación de metro, a las diez", "إن لا إستاثيون دي ميترو، آ لاس دييث", "عند محطة المترو، الساعة عشرة"], ["كريم", "Perfecto. Te envío un mensaje. ¡Hasta mañana!", "بيرفيكتو. تي إنبيو أون مينساخي. أستا مانيانا!", "تمام. هبعتلك رسالة. أشوفك بكرة!"]]},
-            {"id": "es-dlg-registration-desk", "title": "في مكتب التسجيل: تهجئة الاسم ورقم التليفون", "lines": [["الموظفة", "Buenos días. Rellene este formulario, por favor: nombre y apellidos.", "بوينوس دياس. ريييني إستي فورمولاريو، بور فابور: نومبري إي أبييدوس", "صباح الخير. املى الاستمارة دي من فضلك: الاسم واسم العيلة."], ["أحمد", "Me llamo Ahmed. Soy profesor y trabajo en una oficina.", "مي يامو أحمد. سوي بروفيسور إي تراباخو إن أونا أوفيثينا", "اسمي أحمد. أنا مدرّس وبشتغل في مكتب."], ["الموظفة", "¿Cómo se deletrea su apellido?", "كومو سي ديليتريا سو أبييدو؟", "إزاي بيتهجّى اسم عيلة حضرتك؟"], ["أحمد", "Se deletrea: a, hache, eme, e, de.", "سي ديليتريا: آ، آتشي، إيمي، إي، دي", "بيتهجّى: A، H، M، E، D."], ["الموظفة", "¿Cuál es su número de teléfono?", "كوال إس سو نوميرو دي تيليفونو؟", "إيه رقم تليفون حضرتك؟"], ["أحمد", "Mi número es: seis, uno, dos, tres, cuatro, cinco, seis, siete, ocho.", "مي نوميرو إس سييس، أونو، دوس، تريس، كواترو، ثينكو، سييس، سييتي، أوتشو", "رقمي ستة، واحد، اتنين، تلاتة، أربعة، خمسة، ستة، سبعة، تمانية (رقم خيالي للتدريب)."], ["الموظفة", "¿Y su correo electrónico?", "إي سو كورييو إليكترونيكو؟", "وبريد حضرتك الإلكتروني؟"], ["أحمد", "Mi correo electrónico es ahmed@ejemplo.es. Estoy casado.", "مي كورييو إليكترونيكو إس أحمد أروبا إيخيمبلو بونتو إيسي. إستوي كاسادو", "بريدي الإلكتروني ahmed@ejemplo.es (خيالي للتدريب). أنا متزوج."], ["الموظفة", "Muy bien. Firme aquí, por favor.", "موي بيين. فيرمي أكي، بور فابور", "تمام جدًا. وقّع هنا من فضلك."]]},
-            {"id": "es-dlg-shopping-weather-directions", "title": "التسوق والجو وسؤال عن محطة المترو", "lines": [["سارة", "Perdone, ¿dónde están los probadores?", "بيردوني، دوندي إستان لوس بروبادوريس؟", "عفوًا، غرف القياس فين؟"], ["البائعة", "Siga todo recto y están a la derecha.", "سيغا تودو ريكتو إي إستان أ لا ديريتشا", "كمّلي على طول وهتلاقيهم على اليمين."], ["سارة", "Quisiera una talla mediana, por favor.", "كيسييرا أونا تايا ميديانا، بور فابور", "أودّ مقاس وسط (ميديم) من فضلك."], ["البائعة", "Claro. Hoy hace frío y llueve mucho, ¿verdad?", "كلارو. أوي آثي فريو إي يويبي موتشو، بيرداد؟", "أكيد. النهارده الجو برد وبتمطر كتير، صح؟"], ["سارة", "Sí, está nublado y hay mucha gente en la calle.", "سي، إستا نوبلادو إي آي موتشا خينتي إن لا كايي", "أيوه، الجو مغيّم وفيه ناس كتير في الشارع."], ["البائعة", "Aquí tiene la talla mediana. ¿Necesita algo más?", "أكي تييني لا تايا ميديانا. نيثيسيتا ألغو ماس؟", "اتفضلي المقاس الوسط. محتاجة حاجة تانية؟"], ["سارة", "No, gracias. Perdone, ¿dónde está la estación de metro?", "نو، غراثياس. بيردوني، دوندي إستا لا إستاثيون دي ميترو؟", "لأ، شكرًا. عفوًا، محطة المترو فين؟"], ["البائعة", "Siga todo recto, pare en la esquina y la estación de metro está a la izquierda.", "سيغا تودو ريكتو، باري إن لا إسكينا إي لا إستاثيون دي ميترو إستا أ لا إثكييردا", "كمّلي على طول، وقفي عند الناصية، ومحطة المترو على الشمال."]]},
-            {"id": "es-dlg-talking-experiences", "title": "الكلام عن التجارب", "lines": [["ليلى", "¿Has estado en España?", "آس إستادو إن إسبانيا؟", "رحت إسبانيا قبل كده؟"], ["عمر", "Sí, he viajado a Madrid este año.", "سي، إي بياخادو أ مدريد إستي آنيو", "أيوه، سافرت مدريد السنة دي."], ["ليلى", "¿Has probado la paella?", "آس بروبادو لا باييا؟", "جربت الباييا قبل كده؟"], ["عمر", "Sí, y me ha gustado mucho.", "سي، إي مي آ غوستادو موتشو", "أيوه، وعجبتني جدًا."], ["ليلى", "Yo todavía no he estado allí.", "يو تودابيا نو إي إستادو أيي", "أنا لسه ما رحتش هناك."], ["عمر", "Esta semana he visto fotos de Madrid.", "إستا سيمانا إي بيستو فوتوس دي مدريد", "الأسبوع ده شفت صور لمدريد."]]},
-            {"id": "es-dlg-restaurant-menu", "title": "قراءة القائمة في مطعم", "lines": [["سارة", "Buenas tardes. ¿Tiene el menú del día?", "بويناس تارديس. تييني إل مينو ديل ديا؟", "مساء الخير. عند حضرتك قائمة اليوم؟"], ["النادل", "Sí. De primer plato hay sopa o ensalada.", "سي. دي بريمير بلاتو آي سوبا أو إنسالادا", "أيوه. الطبق الأول شوربة أو سلطة."], ["سارة", "Quisiera la sopa, por favor.", "كيسييرا لا سوبا، بور فابور", "عايزة الشوربة، من فضلك."], ["النادل", "¿Y de segundo? Hay pollo o pescado.", "إي دي سيغوندو؟ آي بويو أو بيسكادو", "والطبق التاني؟ فيه فراخ أو سمك."], ["سارة", "El pollo, por favor.", "إل بويو، بور فابور", "الفراخ، من فضلك."], ["النادل", "Muy bien, enseguida.", "موي بيين، إنسيغيدا", "تمام، حالًا."], ["سارة", "¿Me trae la cuenta, por favor?", "مي ترايي لا كوينتا، بور فابور؟", "ممكن تجيب لي الحساب، من فضلك؟"]]}
+            {"id": "es-dlg-introducing-yourself", "title": "التعريف بنفسك بالكامل", "learnerSpeaker": "أحمد", "lines": [["أحمد", "Hola, me llamo Ahmed. ¿Y tú?", "أولا، مي يامو أحمد. إي تو؟", "أهلًا، اسمي أحمد. وانت؟"], ["سارة", "Hola, soy Sara. ¿De dónde eres?", "أولا، سوي سارا. دي دوندي إريس؟", "أهلًا، أنا سارة. انت منين؟"], ["أحمد", "Soy de Egipto y vivo en Alejandría.", "سوي دي إخيبتو إي بيبو إن أليخاندريا", "أنا من مصر وعايش في إسكندرية."], ["سارة", "¿Cuántos años tienes?", "كوانتوس آنيوس تيينيس؟", "عمرك كام سنة؟"], ["أحمد", "Tengo cuarenta y cinco años. Hablo árabe y un poco de español.", "تينغو كوارينتا إي ثينكو آنيوس. آبلو آرابي إي أون بوكو دي إسبانيول", "عمري خمسة وأربعين سنة. بتكلم عربي وشوية إسباني."], ["سارة", "¡Muy bien! Encantada de conocerte.", "موي بيين! إنكانتادا دي كونوثييرتي", "برافو! سعيدة إني اتعرفت عليك."]]},
+            {"id": "es-dlg-hobbies-weekend", "title": "الهوايات وعطلة نهاية الأسبوع", "learnerSpeaker": "عمر", "lines": [["ليلى", "¿Qué haces en tu tiempo libre?", "كي آثيس إن تو تييمبو ليبري؟", "بتعمل إيه في وقت فراغك؟"], ["عمر", "Me gusta jugar al fútbol con mis amigos.", "مي غوستا خوغار أل فوتبول كون ميس أميغوس", "بحب ألعب كورة مع صحابي."], ["ليلى", "A mí me gusta leer y ver películas.", "أ مي مي غوستا ليير إي بير بيليكولاس", "أنا بحب القراءة ومشاهدة الأفلام."], ["عمر", "¿Te gusta la música?", "تي غوستا لا موسيكا؟", "بتحبي الموسيقى؟"], ["ليلى", "Sí, me gusta mucho. ¿Y el fin de semana?", "سي، مي غوستا موتشو. إي إل فين دي سيمانا؟", "أيوه، بحبها جدًا. وإيه أخبار الويك إند؟"], ["عمر", "El viernes juego al fútbol y el sábado descanso en casa.", "إل بييرنيس خويغو أل فوتبول إي إل سابادو ديسكانسو إن كاسا", "يوم الجمعة بلعب كورة ويوم السبت برتاح في البيت."]]},
+            {"id": "es-dlg-shopping-clothes", "title": "في محل الملابس", "learnerSpeaker": "أنت", "lines": [["أنت", "Buenos días, busco una camisa de la talla mediana.", "بوينوس دياس، بوسكو أونا كاميسا دي لا تايا ميديانا", "صباح الخير، أبحث عن قميص مقاسه متوسط."], ["البائع", "Aquí tiene una. ¿Quiere probársela?", "أكي تييني أونا. كييري بروبارسيلا؟", "تفضّل، هذه واحدة. هل تريد تجربتها؟"], ["أنت", "Sí, gracias. ¿Dónde están los probadores?", "سي، غراسياس. دوندي إستان لوس بروبادوريس؟", "نعم، شكرًا. أين غرف القياس؟"], ["البائع", "Al fondo, a la derecha.", "أل فوندو، أ لا ديريتشا", "في آخر المحل، على اليمين."], ["أنت", "Me queda bien. ¿Cuánto cuesta?", "مي كيدا بيان. كوانتو كويستا؟", "مقاسه مناسب لي. بكم هو؟"], ["البائع", "Cuesta treinta euros. ¿En efectivo o con tarjeta?", "كويستا ترينتا إيوروس. إن إفيكتيبو أو كون تارخيتا؟", "ثمنه ثلاثون يورو. نقدًا أم بالبطاقة؟"]]},
+            {"id": "es-dlg-asking-directions", "title": "السؤال عن الاتجاهات في المدينة", "learnerSpeaker": "أنت", "lines": [["أنت", "Perdón, ¿dónde está la estación?", "بيردون، دوندي إستا لا إستاثيون؟", "عذرًا، أين المحطة؟"], ["رجل في الشارع", "Siga todo recto por esta calle.", "سيغا تودو ريكتو بور إستا كايي", "امشِ على طول في هذا الشارع."], ["أنت", "¿Está lejos de aquí?", "إستا ليخوس دي أكي؟", "هل هي بعيدة من هنا؟"], ["رجل في الشارع", "No, está cerca, a cinco minutos.", "نو، إستا ثيركا، أ سينكو مينوتوس", "لا، إنها قريبة، على بُعد خمس دقائق."], ["أنت", "¿Giro a la izquierda o a la derecha?", "خيرو أ لا إثكييردا أو أ لا ديريتشا؟", "هل أنعطف يسارًا أم يمينًا؟"], ["رجل في الشارع", "A la izquierda, enfrente del banco.", "أ لا إثكييردا، إنفرينتي ديل بانكو", "يسارًا، أمام البنك."]]},
+            {"id": "es-dlg-planes", "title": "خطط الويك إند", "learnerSpeaker": "عمر", "lines": [["سارة", "¿Qué vas a hacer el fin de semana?", "كي باس آ آثير إل فين دي سيمانا؟", "هتعمل إيه في الويك إند؟"], ["عمر", "Voy a visitar a mi familia el sábado", "بوي آ بيسيتار آ مي فاميليا إل سابادو", "هزور عيلتي يوم السبت"], ["سارة", "¿Y el domingo?", "إي إل دومينغو؟", "ويوم الحد؟"], ["عمر", "El domingo vamos a comer en un restaurante", "إل دومينغو باموس آ كومير إن أون ريستاورانتي", "يوم الحد هناكل في مطعم"], ["سارة", "¿Puedo venir con vosotros?", "بويدو بينير كون بوسوتروس؟", "أقدر آجي معاكم؟"], ["عمر", "¡Claro! Vamos a quedar a la una", "كلارو! باموس آ كيدار آ لا أونا", "طبعاً! هنتقابل الساعة واحدة"]]},
+            {"id": "es-dlg-llamada", "title": "مكالمة لترتيب مقابلة", "learnerSpeaker": "كريم", "lines": [["ليلى", "Hola, ¿puedes hablar ahora?", "أولا، بويديس أبلار أأورا؟", "أهلاً، تقدر تتكلم دلوقتي؟"], ["كريم", "Sí, claro. ¿Cuándo nos vemos?", "سي، كلارو. كواندو نوس بيموس؟", "أيوه طبعاً. هنتقابل إمتى؟"], ["ليلى", "Mañana por la mañana, ¿vale?", "مانيانا بور لا مانيانا، بالي؟", "بكرة الصبح، ماشي؟"], ["كريم", "Vale. ¿Dónde quedamos?", "بالي. دوندي كيداموس؟", "ماشي. هنتقابل فين؟"], ["ليلى", "En la estación de metro, a las diez", "إن لا إستاثيون دي ميترو، آ لاس دييث", "عند محطة المترو، الساعة عشرة"], ["كريم", "Perfecto. Te envío un mensaje. ¡Hasta mañana!", "بيرفيكتو. تي إنبيو أون مينساخي. أستا مانيانا!", "تمام. هبعتلك رسالة. أشوفك بكرة!"]]},
+            {"id": "es-dlg-registration-desk", "title": "في مكتب التسجيل: تهجئة الاسم ورقم التليفون", "learnerSpeaker": "أحمد", "lines": [["الموظفة", "Buenos días. Rellene este formulario, por favor: nombre y apellidos.", "بوينوس دياس. ريييني إستي فورمولاريو، بور فابور: نومبري إي أبييدوس", "صباح الخير. املى الاستمارة دي من فضلك: الاسم واسم العيلة."], ["أحمد", "Me llamo Ahmed. Soy profesor y trabajo en una oficina.", "مي يامو أحمد. سوي بروفيسور إي تراباخو إن أونا أوفيثينا", "اسمي أحمد. أنا مدرّس وبشتغل في مكتب."], ["الموظفة", "¿Cómo se deletrea su apellido?", "كومو سي ديليتريا سو أبييدو؟", "إزاي بيتهجّى اسم عيلة حضرتك؟"], ["أحمد", "Se deletrea: a, hache, eme, e, de.", "سي ديليتريا: آ، آتشي، إيمي، إي، دي", "بيتهجّى: A، H، M، E، D."], ["الموظفة", "¿Cuál es su número de teléfono?", "كوال إس سو نوميرو دي تيليفونو؟", "إيه رقم تليفون حضرتك؟"], ["أحمد", "Mi número es: seis, uno, dos, tres, cuatro, cinco, seis, siete, ocho.", "مي نوميرو إس سييس، أونو، دوس، تريس، كواترو، ثينكو، سييس، سييتي، أوتشو", "رقمي ستة، واحد، اتنين، تلاتة، أربعة، خمسة، ستة، سبعة، تمانية (رقم خيالي للتدريب)."], ["الموظفة", "¿Y su correo electrónico?", "إي سو كورييو إليكترونيكو؟", "وبريد حضرتك الإلكتروني؟"], ["أحمد", "Mi correo electrónico es ahmed@ejemplo.es. Estoy casado.", "مي كورييو إليكترونيكو إس أحمد أروبا إيخيمبلو بونتو إيسي. إستوي كاسادو", "بريدي الإلكتروني ahmed@ejemplo.es (خيالي للتدريب). أنا متزوج."], ["الموظفة", "Muy bien. Firme aquí, por favor.", "موي بيين. فيرمي أكي، بور فابور", "تمام جدًا. وقّع هنا من فضلك."]]},
+            {"id": "es-dlg-shopping-weather-directions", "title": "التسوق والجو وسؤال عن محطة المترو", "learnerSpeaker": "سارة", "lines": [["سارة", "Perdone, ¿dónde están los probadores?", "بيردوني، دوندي إستان لوس بروبادوريس؟", "عفوًا، غرف القياس فين؟"], ["البائعة", "Siga todo recto y están a la derecha.", "سيغا تودو ريكتو إي إستان أ لا ديريتشا", "كمّلي على طول وهتلاقيهم على اليمين."], ["سارة", "Quisiera una talla mediana, por favor.", "كيسييرا أونا تايا ميديانا، بور فابور", "أودّ مقاس وسط (ميديم) من فضلك."], ["البائعة", "Claro. Hoy hace frío y llueve mucho, ¿verdad?", "كلارو. أوي آثي فريو إي يويبي موتشو، بيرداد؟", "أكيد. النهارده الجو برد وبتمطر كتير، صح؟"], ["سارة", "Sí, está nublado y hay mucha gente en la calle.", "سي، إستا نوبلادو إي آي موتشا خينتي إن لا كايي", "أيوه، الجو مغيّم وفيه ناس كتير في الشارع."], ["البائعة", "Aquí tiene la talla mediana. ¿Necesita algo más?", "أكي تييني لا تايا ميديانا. نيثيسيتا ألغو ماس؟", "اتفضلي المقاس الوسط. محتاجة حاجة تانية؟"], ["سارة", "No, gracias. Perdone, ¿dónde está la estación de metro?", "نو، غراثياس. بيردوني، دوندي إستا لا إستاثيون دي ميترو؟", "لأ، شكرًا. عفوًا، محطة المترو فين؟"], ["البائعة", "Siga todo recto, pare en la esquina y la estación de metro está a la izquierda.", "سيغا تودو ريكتو، باري إن لا إسكينا إي لا إستاثيون دي ميترو إستا أ لا إثكييردا", "كمّلي على طول، وقفي عند الناصية، ومحطة المترو على الشمال."]]},
+            {"id": "es-dlg-talking-experiences", "title": "الكلام عن التجارب", "learnerSpeaker": "عمر", "lines": [["ليلى", "¿Has estado en España?", "آس إستادو إن إسبانيا؟", "رحت إسبانيا قبل كده؟"], ["عمر", "Sí, he viajado a Madrid este año.", "سي، إي بياخادو أ مدريد إستي آنيو", "أيوه، سافرت مدريد السنة دي."], ["ليلى", "¿Has probado la paella?", "آس بروبادو لا باييا؟", "جربت الباييا قبل كده؟"], ["عمر", "Sí, y me ha gustado mucho.", "سي، إي مي آ غوستادو موتشو", "أيوه، وعجبتني جدًا."], ["ليلى", "Yo todavía no he estado allí.", "يو تودابيا نو إي إستادو أيي", "أنا لسه ما رحتش هناك."], ["عمر", "Esta semana he visto fotos de Madrid.", "إستا سيمانا إي بيستو فوتوس دي مدريد", "الأسبوع ده شفت صور لمدريد."]]},
+            {"id": "es-dlg-restaurant-menu", "title": "قراءة القائمة في مطعم", "learnerSpeaker": "سارة", "lines": [["سارة", "Buenas tardes. ¿Tiene el menú del día?", "بويناس تارديس. تييني إل مينو ديل ديا؟", "مساء الخير. عند حضرتك قائمة اليوم؟"], ["النادل", "Sí. De primer plato hay sopa o ensalada.", "سي. دي بريمير بلاتو آي سوبا أو إنسالادا", "أيوه. الطبق الأول شوربة أو سلطة."], ["سارة", "Quisiera la sopa, por favor.", "كيسييرا لا سوبا، بور فابور", "عايزة الشوربة، من فضلك."], ["النادل", "¿Y de segundo? Hay pollo o pescado.", "إي دي سيغوندو؟ آي بويو أو بيسكادو", "والطبق التاني؟ فيه فراخ أو سمك."], ["سارة", "El pollo, por favor.", "إل بويو، بور فابور", "الفراخ، من فضلك."], ["النادل", "Muy bien, enseguida.", "موي بيين، إنسيغيدا", "تمام، حالًا."], ["سارة", "¿Me trae la cuenta, por favor?", "مي ترايي لا كوينتا، بور فابور؟", "ممكن تجيب لي الحساب، من فضلك؟"]]}
 ,
-            {"id": "es-dlg-pharmacy", "title": "في الصيدلية", "lines": [["أنت", "Buenos días, necesito algo para la tos.", "بوينوس دياس، نيسيسيتو ألغو بارا لا توس", "صباح الخير، محتاج حاجة للكحة."], ["الصيدلي", "¿Tiene fiebre también?", "تييني فييبري تامبيين؟", "عند حضرتك سخونية كمان؟"], ["أنت", "No, pero me duele la garganta.", "نو، بيرو مي دويلي لا غارغانتا", "لأ، بس زوري بيوجعني."], ["الصيدلي", "Tome este jarabe tres veces al día.", "تومي إستي خارابي تريس بيثيس أل ديا", "خد الشراب ده تلات مرات في اليوم."], ["أنت", "¿Cuánto cuesta?", "كوانتو كويستا؟", "بكام؟"], ["الصيدلي", "Son ocho euros. ¡Que se mejore!", "سون أوتشو إيوروس. كي سي ميخوري!", "بتمنية يورو. ألف سلامة!"]]},
-            {"id": "es-dlg-hotel", "title": "تسجيل الوصول في الفندق", "lines": [["أنت", "Buenas tardes, tengo una reserva a nombre de Ahmed.", "بويناس تارديس، تينغو أونا ريسيربا أ نومبري دي أحمد", "مساء الخير، عندي حجز باسم أحمد."], ["موظف الاستقبال", "Bienvenido. ¿Cuántas noches se queda?", "بيينبينيدو. كوانتاس نوتشيس سي كيدا؟", "أهلًا بيك. هتقعد كام ليلة؟"], ["أنت", "Tres noches, hasta el domingo.", "تريس نوتشيس، أستا إل دومينغو", "تلات ليالي، لحد يوم الحد."], ["موظف الاستقبال", "Su habitación es la doscientos cinco, en la segunda planta.", "سو أبيتاثيون إس لا دوسثيينتوس ثينكو، إن لا سيغوندا بلانتا", "أوضتك رقم 205، في الدور التاني."], ["أنت", "¿A qué hora es el desayuno?", "أ كي أورا إس إل ديسايونو؟", "الفطار الساعة كام؟"], ["موظف الاستقبال", "De siete a diez. Aquí tiene la llave.", "دي سييتي أ دييث. أكي تييني لا يابي", "من سبعة لعشرة. اتفضل المفتاح."]]},
-            {"id": "es-dlg-market", "title": "في السوق", "lines": [["أنت", "Buenos días, ¿a cuánto están las naranjas?", "بوينوس دياس، أ كوانتو إستان لاس نارانخاس؟", "صباح الخير، البرتقان بكام؟"], ["البائع", "A dos euros el kilo.", "أ دوس إيوروس إل كيلو", "بأتنين يورو الكيلو."], ["أنت", "Quiero un kilo, por favor. ¿Y los tomates?", "كييرو أون كيلو، بور فابور. إي لوس توماتيس؟", "عايز كيلو، من فضلك. والطماطم؟"], ["البائع", "Están muy buenos hoy, a tres euros.", "إستان موي بوينوس أوي، أ تريس إيوروس", "حلوة جدًا النهاردة، بتلاتة يورو."], ["أنت", "Medio kilo de tomates también.", "ميديو كيلو دي توماتيس تامبيين", "نص كيلو طماطم كمان."], ["البائع", "Son tres euros y medio en total.", "سون تريس إيوروس إي ميديو إن توتال", "كده تلاتة يورو ونص في الكل."]]},
-            {"id": "es-dlg-train-station", "title": "في محطة القطار", "lines": [["أنت", "Perdón, ¿a qué hora sale el tren para Madrid?", "بيردون، أ كي أورا سالي إل ترين بارا مدريد؟", "عفوًا، قطر مدريد بيطلع الساعة كام؟"], ["الموظفة", "Sale a las nueve y cuarto, del andén tres.", "سالي أ لاس نويبي إي كوارتو، ديل أندين تريس", "بيطلع تسعة وربع، من رصيف تلاتة."], ["أنت", "Quiero un billete de ida y vuelta, por favor.", "كييرو أون بيييتي دي إيدا إي بويلتا، بور فابور", "عايز تذكرة رايح جاي، من فضلك."], ["الموظفة", "¿Para hoy?", "بارا أوي؟", "لانهاردة؟"], ["أنت", "Sí, y vuelvo el domingo.", "سي، إي بويلبو إل دومينغو", "أيوه، وهرجع يوم الحد."], ["الموظفة", "Son cuarenta euros. Buen viaje.", "سون كوارينتا إيوروس. بوين بياخي", "بأربعين يورو. رحلة سعيدة."]]},
-            {"id": "es-dlg-phone-appointment", "title": "مكالمة لحجز موعد", "lines": [["أنت", "Hola, quiero pedir una cita con la doctora, por favor.", "أولا، كييرو بيدير أونا ثيتا كون لا دوكتورا، بور فابور", "أهلًا، عايز أحجز موعد مع الدكتورة، من فضلك."], ["السكرتيرة", "¿Le viene bien el jueves a las once?", "لي بييني بيين إل خويبيس أ لاس أونثي؟", "يناسب حضرتك الخميس الساعة حداشر؟"], ["أنت", "El jueves trabajo. ¿Tiene algo el viernes?", "إل خويبيس تراباخو. تييني ألغو إل بييرنيس؟", "الخميس عندي شغل. فيه حاجة يوم الجمعة؟"], ["السكرتيرة", "El viernes a las diez y media.", "إل بييرنيس أ لاس دييث إي ميديا", "الجمعة الساعة عشرة ونص."], ["أنت", "Perfecto. Me llamo Ahmed y mi número es: seis, uno, dos.", "بيرفيكتو. مي يامو أحمد إي مي نوميرو إس: سييس، أونو، دوس", "تمام. اسمي أحمد ورقمي: ستة، واحد، اتنين."], ["السكرتيرة", "Muy bien, hasta el viernes.", "موي بيين، أستا إل بييرنيس", "تمام، أشوفك الجمعة."]]},
-            {"id": "es-dlg-introducing-family", "title": "تعريف العيلة والصحاب", "lines": [["أحمد", "Sara, te presento a mi mujer, Luly.", "سارة، تي بريسينتو أ مي موخير، لولي", "سارة، أعرفك على مراتي لولي."], ["سارة", "Encantada, Luly. ¿De dónde eres?", "إنكانتادا، لولي. دي دوندي إريس؟", "تشرفنا يا لولي. انتي منين؟"], ["لولي", "Soy de Egipto y vivo en Canadá.", "سوي دي إيخيبتو إي بيبو إن كانادا", "أنا من مصر وعايشة في كندا."], ["سارة", "¿Y estos son vuestros hijos?", "إي إستوس سون بوستروس إيخوس؟", "ودول ولادكم؟"], ["أحمد", "Sí, Abdullah, Ruqayya y Aisha.", "سي، عبدالله، رقية، إي عائشة", "أيوه، عبدالله ورقية وعائشة."], ["سارة", "¡Qué familia tan bonita!", "كي فاميليا تان بونيتا!", "يا لها من عيلة جميلة!"]]},
-            {"id": "es-dlg-weather-chat", "title": "كلام عن الجو", "lines": [["ليلى", "¡Qué frío hace hoy!", "كي فريو آثي أوي!", "الجو برد جدًا النهاردة!"], ["عمر", "Sí, y mañana va a llover.", "سي، إي مانيانا با أ يوبير", "أيوه، وبكرة هتمطر."], ["ليلى", "En Alejandría hace sol casi siempre.", "إن أليخاندريا آثي سول كاسي سييمبري", "في إسكندرية الشمس طالعة تقريبًا دايمًا."], ["عمر", "Aquí en invierno hace mucho viento.", "أكي إن إنبييرنو آثي موتشو بييينتو", "هنا في الشتا فيه هوا كتير."], ["ليلى", "¿Y en verano?", "إي إن بيرانو؟", "وفي الصيف؟"], ["عمر", "Hace calor, pero me gusta.", "آثي كالور، بيرو مي غوستا", "الجو حر، بس أنا بحبه."]]},
-            {"id": "es-dlg-at-work", "title": "في الشغل", "lines": [["المدير", "Ahmed, ¿puedes terminar el informe hoy?", "أحمد، بويديس تيرمينار إل إنفورمي أوي؟", "أحمد، تقدر تخلص التقرير النهاردة؟"], ["أنت", "Sí, lo termino antes de las tres.", "سي، لو تيرمينو أنتيس دي لاس تريس", "أيوه، هخلصه قبل الساعة تلاتة."], ["المدير", "Perfecto. La reunión es a las cuatro.", "بيرفيكتو. لا ريونيون إس أ لاس كواترو", "تمام. الاجتماع الساعة أربعة."], ["أنت", "¿Dónde es la reunión?", "دوندي إس لا ريونيون؟", "الاجتماع فين؟"], ["المدير", "En la sala grande, al lado de mi oficina.", "إن لا سالا غراندي، أل لادو دي مي أوفيثينا", "في القاعة الكبيرة، جنب مكتبي."], ["أنت", "De acuerdo, allí estaré.", "دي أكويردو، أيي إستاري", "حاضر، هكون هناك."]]},
-            {"id": "es-dlg-spanish-class", "title": "في فصل الإسباني", "lines": [["المعلمة", "Buenos días, ¿habéis hecho los deberes?", "بوينوس دياس، أبييس إتشو لوس ديبييريس؟", "صباح الخير، عملتوا الواجب؟"], ["أنت", "Sí, pero tengo una pregunta.", "سي، بيرو تينغو أونا بريغونتا", "أيوه، بس عندي سؤال."], ["المعلمة", "Claro, dime.", "كلارو، ديمي", "طبعًا، قول لي."], ["أنت", "No entiendo la palabra «ventana».", "نو إنتييندو لا بالابرا بينتانا", "مش فاهم كلمة «ventana»."], ["المعلمة", "Ventana es la cosa de cristal en la pared. ¿Lo entiendes ahora?", "بينتانا إس لا كوسا دي كريستال إن لا باريد. لو إنتيينديس أأورا؟", "الـventana هي الحاجة الإزاز اللي في الحيطة. فهمتها دلوقتي؟"], ["أنت", "Sí, muchas gracias.", "سي، موتشاس غراسياس", "أيوه، شكرًا جدًا."]]},
-            {"id": "es-dlg-birthday-invitation", "title": "دعوة عيد ميلاد", "lines": [["سارة", "El sábado es mi cumpleaños. ¿Quieres venir a mi casa?", "إل سابادو إس مي كومبليانيوس. كييريس بينير أ مي كاسا؟", "السبت عيد ميلادي. عايز تيجي بيتي؟"], ["أنت", "¡Claro! ¿A qué hora?", "كلارو! أ كي أورا؟", "طبعًا! الساعة كام؟"], ["سارة", "A las siete. Trae a tu familia si quieres.", "أ لاس سييتي. تراي أ تو فاميليا سي كييريس", "الساعة سبعة. هات عيلتك لو عايز."], ["أنت", "¿Llevo algo de comer o de beber?", "ييبو ألغو دي كومير أو دي بيبير؟", "أجيب حاجة تتاكل أو تتشرب؟"], ["سارة", "No hace falta, yo preparo la cena.", "نو آثي فالتا، يو بريبارو لا ثينا", "مش لازم، أنا هجهز العشا."], ["أنت", "Perfecto, nos vemos el sábado.", "بيرفيكتو، نوس بيموس إل سابادو", "تمام، نتقابل السبت."]]}
+            {"id": "es-dlg-pharmacy", "title": "في الصيدلية", "learnerSpeaker": "أنت", "lines": [["أنت", "Buenos días, necesito algo para la tos.", "بوينوس دياس، نيسيسيتو ألغو بارا لا توس", "صباح الخير، محتاج حاجة للكحة."], ["الصيدلي", "¿Tiene fiebre también?", "تييني فييبري تامبيين؟", "عند حضرتك سخونية كمان؟"], ["أنت", "No, pero me duele la garganta.", "نو، بيرو مي دويلي لا غارغانتا", "لأ، بس زوري بيوجعني."], ["الصيدلي", "Tome este jarabe tres veces al día.", "تومي إستي خارابي تريس بيثيس أل ديا", "خد الشراب ده تلات مرات في اليوم."], ["أنت", "¿Cuánto cuesta?", "كوانتو كويستا؟", "بكام؟"], ["الصيدلي", "Son ocho euros. ¡Que se mejore!", "سون أوتشو إيوروس. كي سي ميخوري!", "بتمنية يورو. ألف سلامة!"]]},
+            {"id": "es-dlg-hotel", "title": "تسجيل الوصول في الفندق", "learnerSpeaker": "أنت", "lines": [["أنت", "Buenas tardes, tengo una reserva a nombre de Ahmed.", "بويناس تارديس، تينغو أونا ريسيربا أ نومبري دي أحمد", "مساء الخير، عندي حجز باسم أحمد."], ["موظف الاستقبال", "Bienvenido. ¿Cuántas noches se queda?", "بيينبينيدو. كوانتاس نوتشيس سي كيدا؟", "أهلًا بيك. هتقعد كام ليلة؟"], ["أنت", "Tres noches, hasta el domingo.", "تريس نوتشيس، أستا إل دومينغو", "تلات ليالي، لحد يوم الحد."], ["موظف الاستقبال", "Su habitación es la doscientos cinco, en la segunda planta.", "سو أبيتاثيون إس لا دوسثيينتوس ثينكو، إن لا سيغوندا بلانتا", "أوضتك رقم 205، في الدور التاني."], ["أنت", "¿A qué hora es el desayuno?", "أ كي أورا إس إل ديسايونو؟", "الفطار الساعة كام؟"], ["موظف الاستقبال", "De siete a diez. Aquí tiene la llave.", "دي سييتي أ دييث. أكي تييني لا يابي", "من سبعة لعشرة. اتفضل المفتاح."]]},
+            {"id": "es-dlg-market", "title": "في السوق", "learnerSpeaker": "أنت", "lines": [["أنت", "Buenos días, ¿a cuánto están las naranjas?", "بوينوس دياس، أ كوانتو إستان لاس نارانخاس؟", "صباح الخير، البرتقان بكام؟"], ["البائع", "A dos euros el kilo.", "أ دوس إيوروس إل كيلو", "بأتنين يورو الكيلو."], ["أنت", "Quiero un kilo, por favor. ¿Y los tomates?", "كييرو أون كيلو، بور فابور. إي لوس توماتيس؟", "عايز كيلو، من فضلك. والطماطم؟"], ["البائع", "Están muy buenos hoy, a tres euros.", "إستان موي بوينوس أوي، أ تريس إيوروس", "حلوة جدًا النهاردة، بتلاتة يورو."], ["أنت", "Medio kilo de tomates también.", "ميديو كيلو دي توماتيس تامبيين", "نص كيلو طماطم كمان."], ["البائع", "Son tres euros y medio en total.", "سون تريس إيوروس إي ميديو إن توتال", "كده تلاتة يورو ونص في الكل."]]},
+            {"id": "es-dlg-train-station", "title": "في محطة القطار", "learnerSpeaker": "أنت", "lines": [["أنت", "Perdón, ¿a qué hora sale el tren para Madrid?", "بيردون، أ كي أورا سالي إل ترين بارا مدريد؟", "عفوًا، قطر مدريد بيطلع الساعة كام؟"], ["الموظفة", "Sale a las nueve y cuarto, del andén tres.", "سالي أ لاس نويبي إي كوارتو، ديل أندين تريس", "بيطلع تسعة وربع، من رصيف تلاتة."], ["أنت", "Quiero un billete de ida y vuelta, por favor.", "كييرو أون بيييتي دي إيدا إي بويلتا، بور فابور", "عايز تذكرة رايح جاي، من فضلك."], ["الموظفة", "¿Para hoy?", "بارا أوي؟", "لانهاردة؟"], ["أنت", "Sí, y vuelvo el domingo.", "سي، إي بويلبو إل دومينغو", "أيوه، وهرجع يوم الحد."], ["الموظفة", "Son cuarenta euros. Buen viaje.", "سون كوارينتا إيوروس. بوين بياخي", "بأربعين يورو. رحلة سعيدة."]]},
+            {"id": "es-dlg-phone-appointment", "title": "مكالمة لحجز موعد", "learnerSpeaker": "أنت", "lines": [["أنت", "Hola, quiero pedir una cita con la doctora, por favor.", "أولا، كييرو بيدير أونا ثيتا كون لا دوكتورا، بور فابور", "أهلًا، عايز أحجز موعد مع الدكتورة، من فضلك."], ["السكرتيرة", "¿Le viene bien el jueves a las once?", "لي بييني بيين إل خويبيس أ لاس أونثي؟", "يناسب حضرتك الخميس الساعة حداشر؟"], ["أنت", "El jueves trabajo. ¿Tiene algo el viernes?", "إل خويبيس تراباخو. تييني ألغو إل بييرنيس؟", "الخميس عندي شغل. فيه حاجة يوم الجمعة؟"], ["السكرتيرة", "El viernes a las diez y media.", "إل بييرنيس أ لاس دييث إي ميديا", "الجمعة الساعة عشرة ونص."], ["أنت", "Perfecto. Me llamo Ahmed y mi número empieza por seis, uno, dos.", "بيرفيكتو. مي يامو أحمد إي مي نوميرو إمبييثا بور سييس، أونو، دوس", "تمام. اسمي أحمد ورقمي بيبدأ بستة، واحد، اتنين."], ["السكرتيرة", "Muy bien, hasta el viernes.", "موي بيين، أستا إل بييرنيس", "تمام، أشوفك الجمعة."]]},
+            {"id": "es-dlg-introducing-family", "title": "تعريف العيلة والصحاب", "learnerSpeaker": "أحمد", "lines": [["أحمد", "Sara, te presento a mi mujer, Luly.", "سارة، تي بريسينتو أ مي موخير، لولي", "سارة، أعرفك على مراتي لولي."], ["سارة", "Encantada, Luly. ¿De dónde eres?", "إنكانتادا، لولي. دي دوندي إريس؟", "تشرفنا يا لولي. انتي منين؟"], ["لولي", "Soy de Egipto y vivo en Canadá.", "سوي دي إيخيبتو إي بيبو إن كانادا", "أنا من مصر وعايشة في كندا."], ["سارة", "¿Y estos son vuestros hijos?", "إي إستوس سون بوستروس إيخوس؟", "ودول ولادكم؟"], ["أحمد", "Sí, Abdullah, Ruqayya y Aisha.", "سي، عبدالله، رقية، إي عائشة", "أيوه، عبدالله ورقية وعائشة."], ["سارة", "¡Qué familia tan bonita!", "كي فاميليا تان بونيتا!", "يا لها من عيلة جميلة!"]]},
+            {"id": "es-dlg-weather-chat", "title": "كلام عن الجو", "learnerSpeaker": "عمر", "lines": [["ليلى", "¡Qué frío hace hoy!", "كي فريو آثي أوي!", "الجو برد جدًا النهاردة!"], ["عمر", "Sí, y mañana va a llover.", "سي، إي مانيانا با أ يوبير", "أيوه، وبكرة هتمطر."], ["ليلى", "En Alejandría hace sol casi siempre.", "إن أليخاندريا آثي سول كاسي سييمبري", "في إسكندرية الشمس طالعة تقريبًا دايمًا."], ["عمر", "Aquí en invierno hace mucho viento.", "أكي إن إنبييرنو آثي موتشو بييينتو", "هنا في الشتا فيه هوا كتير."], ["ليلى", "¿Y en verano?", "إي إن بيرانو؟", "وفي الصيف؟"], ["عمر", "Hace calor, pero me gusta.", "آثي كالور، بيرو مي غوستا", "الجو حر، بس أنا بحبه."]]},
+            {"id": "es-dlg-at-work", "title": "في الشغل", "learnerSpeaker": "أنت", "lines": [["المدير", "Ahmed, ¿puedes terminar el informe hoy?", "أحمد، بويديس تيرمينار إل إنفورمي أوي؟", "أحمد، تقدر تخلص التقرير النهاردة؟"], ["أنت", "Sí, lo termino antes de las tres.", "سي، لو تيرمينو أنتيس دي لاس تريس", "أيوه، هخلصه قبل الساعة تلاتة."], ["المدير", "Perfecto. La reunión es a las cuatro.", "بيرفيكتو. لا ريونيون إس أ لاس كواترو", "تمام. الاجتماع الساعة أربعة."], ["أنت", "¿Dónde es la reunión?", "دوندي إس لا ريونيون؟", "الاجتماع فين؟"], ["المدير", "En la sala grande, al lado de mi oficina.", "إن لا سالا غراندي، أل لادو دي مي أوفيثينا", "في القاعة الكبيرة، جنب مكتبي."], ["أنت", "De acuerdo, allí estaré.", "دي أكويردو، أيي إستاري", "حاضر، هكون هناك."]]},
+            {"id": "es-dlg-spanish-class", "title": "في فصل الإسباني", "learnerSpeaker": "أنت", "lines": [["المعلمة", "Buenos días, ¿habéis hecho los deberes?", "بوينوس دياس، أبييس إتشو لوس ديبييريس؟", "صباح الخير، عملتوا الواجب؟"], ["أنت", "Sí, pero tengo una pregunta.", "سي، بيرو تينغو أونا بريغونتا", "أيوه، بس عندي سؤال."], ["المعلمة", "Claro, dime.", "كلارو، ديمي", "طبعًا، قول لي."], ["أنت", "No entiendo la palabra «ventana».", "نو إنتييندو لا بالابرا بينتانا", "مش فاهم كلمة «ventana»."], ["المعلمة", "Ventana es la cosa de cristal en la pared. ¿Lo entiendes ahora?", "بينتانا إس لا كوسا دي كريستال إن لا باريد. لو إنتيينديس أأورا؟", "الـventana هي الحاجة الإزاز اللي في الحيطة. فهمتها دلوقتي؟"], ["أنت", "Sí, muchas gracias.", "سي، موتشاس غراسياس", "أيوه، شكرًا جدًا."]]},
+            {"id": "es-dlg-birthday-invitation", "title": "دعوة عيد ميلاد", "learnerSpeaker": "أنت", "lines": [["سارة", "El sábado es mi cumpleaños. ¿Quieres venir a mi casa?", "إل سابادو إس مي كومبليانيوس. كييريس بينير أ مي كاسا؟", "السبت عيد ميلادي. عايز تيجي بيتي؟"], ["أنت", "¡Claro! ¿A qué hora?", "كلارو! أ كي أورا؟", "طبعًا! الساعة كام؟"], ["سارة", "A las siete. Trae a tu familia si quieres.", "أ لاس سييتي. تراي أ تو فاميليا سي كييريس", "الساعة سبعة. هات عيلتك لو عايز."], ["أنت", "¿Llevo algo de comer o de beber?", "ييبو ألغو دي كومير أو دي بيبير؟", "أجيب حاجة تتاكل أو تتشرب؟"], ["سارة", "No hace falta, yo preparo la cena.", "نو آثي فالتا، يو بريبارو لا ثينا", "مش لازم، أنا هجهز العشا."], ["أنت", "Perfecto, nos vemos el sábado.", "بيرفيكتو، نوس بيموس إل سابادو", "تمام، نتقابل السبت."]]}
           ],
           grammar: [
             { title:"ser و estar: فعلان بمعنى «يكون»", body:"ser للهوية والأصل والصفات المعرّفة: Soy egipcio (أنا مصري)، Soy de Egipto (أنا من مصر)، La casa es grande (البيت كبير). وestar للمكان والحالة الحالية: Estoy cansado (أنا متعب الآن)، Estoy en casa (أنا في البيت)، وMadrid está en España (مدريد في إسبانيا) رغم أن مكانها ثابت. استثناءات مهمة: ser للوقت والمناسبات ومكان حدوثها (La fiesta es aquí الحفلة هنا)، وestar مع صفات تتغير دلالتها (ser listo ذكي / estar listo جاهز).", examples:["Soy estudiante. — أنا طالب.","Estoy bien, gracias. — أنا بخير، شكرًا.","¿Dónde está la estación? — أين المحطة؟","Madrid está en España. — مدريد في إسبانيا.","La fiesta es aquí. — الحفلة هنا."]},
@@ -2909,7 +2930,7 @@
             ["Vosotros ___ a la estación. (ir)","vais","van,vais,va","مع vosotros: vais.","With vosotros: vais."],
             ["Ellos ___ en casa. (estar)","están","está,estamos,están","مع ellos: están.","With ellos: están."]
           ],
-          listening: [["Tome este jarabe tres veces al día.", "الدواء بيتاخد كام مرة في اليوم؟", "How many times a day is the medicine taken?", ["مرة واحدة", "مرتين", "تلات مرات"], ["Once", "Twice", "Three times"], 2, "mcq"], ["Su habitación es la doscientos cinco, en la segunda planta.", "الأوضة رقمها كام؟", "What is the room number?", ["205", "250", "502"], ["205", "250", "502"], 0, "mcq"], ["Son tres euros y medio en total.", "الإجمالي كام؟", "What is the total?", ["تلاتة يورو", "تلاتة يورو ونص", "أربعة يورو ونص"], ["Three euros", "Three euros fifty", "Four euros fifty"], 1, "mcq"], ["El tren sale a las nueve y cuarto, del andén tres.", "القطر بيطلع من رصيف كام؟", "Which platform does the train leave from?", ["رصيف اتنين", "رصيف تلاتة", "رصيف تسعة"], ["Platform two", "Platform three", "Platform nine"], 1, "mcq"], ["El viernes a las diez y media.", "الموعد امتى؟", "When is the appointment?", ["الخميس حداشر", "الجمعة عشرة ونص", "الجمعة حداشر"], ["Thursday at eleven", "Friday at ten thirty", "Friday at eleven"], 1, "mcq"], ["Soy de Egipto y vivo en Canadá.", "هي منين وعايشة فين؟", "Where is she from and where does she live?", ["من كندا وعايشة في مصر", "من مصر وعايشة في كندا", "من مصر وعايشة في إسبانيا"], ["From Canada, lives in Egypt", "From Egypt, lives in Canada", "From Egypt, lives in Spain"], 1, "mcq"], ["Mañana va a llover.", "بكرة الجو هيبقى إيه؟", "What will the weather be tomorrow?", ["مشمس", "هتمطر", "حر"], ["Sunny", "It will rain", "Hot"], 1, "mcq"], ["La reunión es a las cuatro en la sala grande.", "الاجتماع الساعة أربعة في القاعة الكبيرة.", "The meeting is at four in the big room.", ["صح", "غلط"], ["True", "False"], 0, "tf"], ["El desayuno es de siete a diez.", "الفطار من تمانية لعشرة.", "Breakfast is from eight to ten.", ["صح", "غلط"], ["True", "False"], 1, "tf"], ["Quiero un billete de ida y vuelta.", "أكمل: Quiero un billete de ___ y vuelta.", "Complete: Quiero un billete de ___ y vuelta.", ["ida", "casa", "tren"], ["ida", "casa", "tren"], 0, "fill"], ["Me duele la garganta.", "أكمل: Me duele la ___.", "Complete: Me duele la ___.", ["cabeza", "garganta", "mano"], ["cabeza", "garganta", "mano"], 1, "fill"], ["Trae a tu familia si quieres.", "أكمل: Trae a tu ___ si quieres.", "Complete: Trae a tu ___ si quieres.", ["familia", "casa", "cena"], ["familia", "casa", "cena"], 0, "fill"], ["No entiendo la palabra ventana.", "هو مش فاهم إيه؟", "What doesn't he understand?", ["الواجب", "كلمة ventana", "السؤال"], ["The homework", "The word ventana", "The question"], 1, "mcq"], ["Vuelvo el domingo.", "هيرجع امتى؟", "When does he come back?", ["السبت", "الحد", "الجمعة"], ["Saturday", "Sunday", "Friday"], 1, "mcq"], ["En invierno hace mucho viento.", "في الشتا فيه هوا كتير.", "In winter it is very windy.", ["صح", "غلط"], ["True", "False"], 0, "tf"], ["Lo termino antes de las tres.", "أكمل: Lo termino ___ de las tres.", "Complete: Lo termino ___ de las tres.", ["antes", "después", "cerca"], ["antes", "después", "cerca"], 0, "fill"], ["¿A cuánto están las naranjas?", "هو بيسأل عن إيه؟", "What is he asking about?", ["مكان البرتقان", "سعر البرتقان", "طعم البرتقان"], ["Where the oranges are", "The price of the oranges", "The taste of the oranges"], 1, "mcq"], ["Yo preparo la cena.", "مين هيجهز العشا؟", "Who will prepare dinner?", ["أحمد", "سارة", "العيلة"], ["Ahmed", "Sara", "The family"], 1, "mcq"]],
+          listening: [["Tome este jarabe tres veces al día.", "الدواء بيتاخد كام مرة في اليوم؟", "How many times a day is the medicine taken?", ["مرة واحدة", "مرتين", "تلات مرات"], ["Once", "Twice", "Three times"], 2, "mcq"], ["Su habitación es la doscientos cinco, en la segunda planta.", "الأوضة رقمها كام؟", "What is the room number?", ["205", "250", "502"], ["205", "250", "502"], 0, "mcq"], ["Son tres euros y medio en total.", "الإجمالي كام؟", "What is the total?", ["تلاتة يورو", "تلاتة يورو ونص", "أربعة يورو ونص"], ["Three euros", "Three euros fifty", "Four euros fifty"], 1, "mcq"], ["El tren sale a las nueve y cuarto, del andén tres.", "القطر بيطلع من رصيف كام؟", "Which platform does the train leave from?", ["رصيف اتنين", "رصيف تلاتة", "رصيف تسعة"], ["Platform two", "Platform three", "Platform nine"], 1, "mcq"], ["El viernes a las diez y media.", "الموعد امتى؟", "When is the appointment?", ["الخميس حداشر", "الجمعة عشرة ونص", "الجمعة حداشر"], ["Thursday at eleven", "Friday at ten thirty", "Friday at eleven"], 1, "mcq"], ["Soy de Egipto y vivo en Canadá.", "الشخص منين وعايش فين؟", "Where is the person from and where do they live?", ["من كندا وعايشة في مصر", "من مصر وعايشة في كندا", "من مصر وعايشة في إسبانيا"], ["From Canada, lives in Egypt", "From Egypt, lives in Canada", "From Egypt, lives in Spain"], 1, "mcq"], ["Mañana va a llover.", "بكرة الجو هيبقى إيه؟", "What will the weather be tomorrow?", ["مشمس", "هتمطر", "حر"], ["Sunny", "It will rain", "Hot"], 1, "mcq"], ["La reunión es a las cuatro en la sala grande.", "الاجتماع الساعة تلاتة في القاعة الكبيرة.", "The meeting is at three in the big room.", ["صح", "غلط"], ["True", "False"], 1, "tf"], ["El desayuno es de siete a diez.", "الفطار من تمانية لعشرة.", "Breakfast is from eight to ten.", ["صح", "غلط"], ["True", "False"], 1, "tf"], ["Quiero un billete de ida y vuelta.", "أكمل: Quiero un billete de ___ y vuelta.", "Complete: Quiero un billete de ___ y vuelta.", ["ida", "casa", "tren"], ["ida", "casa", "tren"], 0, "fill"], ["Me duele la garganta.", "أكمل: Me duele la ___.", "Complete: Me duele la ___.", ["cabeza", "garganta", "mano"], ["cabeza", "garganta", "mano"], 1, "fill"], ["Trae a tu familia si quieres.", "أكمل: Trae a tu ___ si quieres.", "Complete: Trae a tu ___ si quieres.", ["familia", "casa", "cena"], ["familia", "casa", "cena"], 0, "fill"], ["No entiendo la palabra ventana.", "إيه اللي مش مفهوم؟", "What is not understood?", ["الواجب", "كلمة ventana", "السؤال"], ["The homework", "The word ventana", "The question"], 1, "mcq"], ["Vuelvo el domingo.", "الرجوع امتى؟", "When is the return?", ["السبت", "الحد", "الجمعة"], ["Saturday", "Sunday", "Friday"], 1, "mcq"], ["En invierno hace mucho viento.", "في الشتا الجو مشمس وهادي.", "In winter it is sunny and calm.", ["صح", "غلط"], ["True", "False"], 1, "tf"], ["Lo termino antes de las tres.", "أكمل: Lo termino ___ de las tres.", "Complete: Lo termino ___ de las tres.", ["antes", "después", "cerca"], ["antes", "después", "cerca"], 0, "fill"], ["¿A cuánto están las naranjas?", "السؤال عن إيه؟", "What is the question about?", ["مكان البرتقان", "سعر البرتقان", "طعم البرتقان"], ["Where the oranges are", "The price of the oranges", "The taste of the oranges"], 1, "mcq"], ["Sara prepara la cena.", "مين هيجهز العشا؟", "Who will prepare dinner?", ["أحمد", "سارة", "العيلة"], ["Ahmed", "Sara", "The family"], 1, "mcq"]],
           dictation: ["Necesito algo para la tos.", "Tengo una reserva a nombre de Ahmed.", "Quiero un kilo de naranjas.", "El tren sale a las nueve y cuarto.", "Quiero pedir una cita con la doctora.", "Te presento a mi mujer.", "Mañana va a llover.", "La reunión es a las cuatro.", "No entiendo la palabra ventana.", "El sábado es mi cumpleaños.", "¿A qué hora es el desayuno?", "Medio kilo de tomates también."],
           speaking: [
             { id:"sp-yourself", t:["اتكلم عن نفسك","Talk about yourself"],
@@ -2948,10 +2969,10 @@
               q:[["صاحبك اسمه إيه وعنده كام سنة؟","What is your friend's name and age?"],["شكله عامل إزاي؟","What does he/she look like?"],["شخصيته عاملة إزاي؟","What is his/her personality like?"],["بتعملوا إيه مع بعض؟","What do you do together?"]],
               ph:["Mi mejor amigo se llama…","Es alto y tiene el pelo negro.","Es simpático y muy divertido.","Jugamos al fútbol los viernes.","Siempre me ayuda cuando tengo un problema."],
               ck:[["وصفت الشكل بـ es / tiene","You described appearance with es / tiene"],["وصفت الشخصية بصفتين","You used two personality adjectives"],["قلت نشاط بتعملوه مع بعض","You said an activity you do together"]] },
-            { id:"sp-yesterday", t:["إمبارح عملت إيه؟","What did you do yesterday?"],
-              q:[["صحيت الساعة كام إمبارح؟","What time did you get up yesterday?"],["رحت فين؟","Where did you go?"],["كلت إيه؟","What did you eat?"],["قابلت مين؟","Who did you meet?"]],
-              ph:["Ayer me he levantado a las ocho.","He ido al mercado con mi madre.","He comido pescado con arroz.","He visto a un amigo en un café.","Por la noche he visto una película."],
-              ck:[["استخدمت الماضي المركب (he + اسم مفعول)","You used the perfect tense (he + participle)"],["حكيت ٤ أحداث بالترتيب","You told 4 events in order"],["استخدمت ayer / por la noche","You used ayer / por la noche"]] }
+            { id:"sp-yesterday", t:["النهارده عملت إيه؟","What have you done today?"],
+              q:[["صحيت الساعة كام النهارده؟","What time did you get up today?"],["رحت فين؟","Where did you go?"],["كلت إيه؟","What did you eat?"],["قابلت مين؟","Who did you meet?"]],
+              ph:["Hoy me he levantado a las ocho.","He ido al mercado con mi madre.","He comido pescado con arroz.","He visto a un amigo en un café.","Por la noche he visto una película."],
+              ck:[["استخدمت الماضي المركب (he + اسم مفعول)","You used the perfect tense (he + participle)"],["حكيت ٤ أحداث بالترتيب","You told 4 events in order"],["استخدمت hoy / por la noche","You used hoy / por la noche"]] }
           ],
           writingTasks: [
             { id:"wr-intro", t:["عرّف بنفسك","Introduce yourself"], goal:5,
@@ -2966,14 +2987,14 @@
               model:"Hola, Omar. ¿Qué tal? ¿Quieres tomar un café el viernes por la tarde? Podemos vernos en el café de la plaza a las cinco. Escríbeme pronto. ¡Hasta luego!" },
             { id:"wr-postcard", t:["بطاقة بريدية من سفر","A postcard from a trip"], goal:5,
               p:["إنت في رحلة. اكتب بطاقة بريدية: إنت فين، الجو عامل إيه، عملت إيه، وإمتى راجع.","You are on a trip. Write a postcard: where you are, the weather, what you did, and when you return."],
-              st:["¡Hola desde…!","Estoy en… con…","Hace… y la ciudad es…","Ayer he visitado…","Vuelvo el…"],
+              st:["¡Hola desde…!","Estoy en… con…","Hace… y la ciudad es…","Hoy he visitado…","Vuelvo el…"],
               wb:["playa","hotel","sol","mercado","fotos","domingo"],
-              model:"¡Hola desde Madrid! Estoy aquí con mi hermano. Hace sol y la ciudad es muy bonita. Ayer he visitado un museo y un mercado grande. Vuelvo el domingo. ¡Un abrazo!" },
+              model:"¡Hola desde Madrid! Estoy aquí con mi hermano. Hace sol y la ciudad es muy bonita. Hoy he visitado un museo y un mercado grande. Vuelvo el domingo. ¡Un abrazo!" },
             { id:"wr-email", t:["إيميل لحجز موعد","An email to book an appointment"], goal:5,
               p:["اكتب إيميل مهذب لحجز موعد عند الدكتور أو في مدرسة لغة: عرّف بنفسك، اطلب الموعد، واقترح يوم ووقت.","Write a polite email to book an appointment at the doctor or a language school: introduce yourself, ask for the appointment, and suggest a day and time."],
               st:["Buenos días:","Me llamo… y quiero pedir una cita.","¿Es posible el… a las…?","Mi número de teléfono es…","Muchas gracias. Un saludo,"],
               wb:["cita","martes","mañana","teléfono","gracias","saludo"],
-              model:"Buenos días: Me llamo Ahmed y quiero pedir una cita con la doctora. ¿Es posible el martes por la mañana? Mi número de teléfono es el seis, uno, dos, tres. Muchas gracias. Un saludo, Ahmed" },
+              model:"Buenos días: Me llamo Ahmed y quiero pedir una cita con la doctora. ¿Es posible el martes por la mañana? Mi número de teléfono es: seis, uno, dos, tres, cuatro, cinco, seis, siete, ocho. Muchas gracias. Un saludo, Ahmed" },
             { id:"wr-day", t:["يومك المعتاد","Your usual day"], goal:6,
               p:["اكتب ٦ جمل عن يومك: الصحيان، الفطار، الشغل أو الدراسة، الغدا، بالليل، النوم.","Write 6 sentences about your day: getting up, breakfast, work or study, lunch, evening, bed."],
               st:["Me levanto a las…","Desayuno…","Voy a… en…","Como a las… con…","Por la tarde…","Me acuesto a las…"],
@@ -3006,15 +3027,15 @@
             ["هما ما عندهمش عربية","They don't have a car","Ellos no tienen coche."],
             ["إنت بتتكلم إسباني كويس قوي","You speak Spanish very well","Tú hablas español muy bien."],
             ["أمي بتطبخ رز وسمك النهاردة","My mother is cooking rice and fish today","Mi madre cocina arroz y pescado hoy."],
-            ["إحنا زرنا المتحف إمبارح","We visited the museum yesterday","Ayer hemos visitado el museo."],
+            ["إحنا زرنا المتحف النهارده","We have visited the museum today","Hoy hemos visitado el museo."],
             ["الكتاب ده أرخص من الكتاب التاني","This book is cheaper than the other book","Este libro es más barato que el otro libro."]
           ],
           reading: [
             { id:"rd-notice", t:["إعلان المكتبة","Library notice"], k:["إعلان","Notice"],
-              text:"Biblioteca Municipal\nAbierto de lunes a viernes, de nueve de la mañana a ocho de la tarde.\nLos sábados abrimos de diez a dos.\nCerrado los domingos.\nPara sacar un libro necesitas tu tarjeta de la biblioteca.",
-              gl:[["abierto","مفتوح","open"],["cerrado","مغلق","closed"],["tarjeta","بطاقة","card"],["sacar un libro","استعارة كتاب","to borrow a book"]],
+              text:"Biblioteca Municipal\nAbierta de lunes a viernes, de nueve de la mañana a ocho de la tarde.\nLos sábados abrimos de diez a dos.\nCerrada los domingos.\nPara sacar un libro necesitas tu tarjeta de la biblioteca.",
+              gl:[["abierta","مفتوحة","open"],["cerrada","مغلقة","closed"],["tarjeta","بطاقة","card"],["sacar un libro","استعارة كتاب","to borrow a book"]],
               qs:[["المكتبة بتقفل الساعة كام من الاتنين للجمعة؟","What time does the library close Monday to Friday?",["الساعة اتنين","الساعة تمانية بالليل","الساعة عشرة"],["At two","At eight in the evening","At ten"],1,"مكتوب: de nueve a ocho de la tarde.","It says: de nueve a ocho de la tarde."],
-                  ["المكتبة مفتوحة يوم الحد.","The library is open on Sundays.",["صح","غلط"],["True","False"],1,"مكتوب: Cerrado los domingos.","It says: Cerrado los domingos."],
+                  ["المكتبة مفتوحة يوم الحد.","The library is open on Sundays.",["صح","غلط"],["True","False"],1,"مكتوب: Cerrada los domingos.","It says: Cerrada los domingos."],
                   ["محتاج إيه عشان تستعير كتاب؟","What do you need to borrow a book?",["بطاقة المكتبة","جواز سفر","فلوس"],["A library card","A passport","Money"],0,"necesitas tu tarjeta de la biblioteca.","necesitas tu tarjeta de la biblioteca."]] },
             { id:"rd-menu", t:["قائمة مطعم","Restaurant menu"], k:["قائمة طعام","Menu"],
               text:"Restaurante La Plaza — Menú del día: 13 euros\nPrimer plato: sopa de verduras o ensalada mixta\nSegundo plato: pollo asado o pescado con arroz\nPostre: fruta o helado\nBebida incluida: agua o refresco. El café cuesta un euro más.",
@@ -3041,10 +3062,10 @@
                   ["الكتاب مجاني.","The book is free.",["صح","غلط"],["True","False"],1,"الكتاب بعشرين يورو: cuesta veinte euros.","The book costs twenty euros: cuesta veinte euros."],
                   ["لازم يجيب إيه معاه؟","What must he bring?",["كراسة وقلم","جواز سفر","لابتوب"],["A notebook and a pen","A passport","A laptop"],0,"Necesita traer un cuaderno y un bolígrafo.","Necesita traer un cuaderno y un bolígrafo."]] },
             { id:"rd-postcard", t:["بطاقة بريدية من غرناطة","Postcard from Granada"], k:["بطاقة بريدية","Postcard"],
-              text:"¡Hola, familia!\nEstoy en Granada con Sara. La ciudad es preciosa y hace buen tiempo. Ayer hemos visitado la Alhambra y hemos comido en un restaurante pequeño. Mañana vamos a ir a la playa. ¡Os echo de menos!\nBesos, Nur",
+              text:"¡Hola, familia!\nEstoy en Granada con Sara. La ciudad es preciosa y hace buen tiempo. Hoy hemos visitado la Alhambra y hemos comido en un restaurante pequeño. Mañana vamos a ir a la playa. ¡Os echo de menos!\nBesos, Nur",
               gl:[["preciosa","جميلة جدًا","beautiful"],["hemos visitado","زرنا","we visited"],["os echo de menos","وحشتوني","I miss you (plural)"],["besos","قبلات","kisses"]],
               qs:[["نور فين ومع مين؟","Where is Nur and with whom?",["في غرناطة مع سارة","في مدريد لوحدها","على الشاطئ مع عيلتها"],["In Granada with Sara","In Madrid alone","At the beach with her family"],0,"Estoy en Granada con Sara.","Estoy en Granada con Sara."],
-                  ["نور وسارة زاروا الحمراء إمبارح.","Nur and Sara visited the Alhambra yesterday.",["صح","غلط"],["True","False"],0,"Ayer hemos visitado la Alhambra.","Ayer hemos visitado la Alhambra."],
+                  ["نور وسارة زاروا الحمراء النهارده.","Nur and Sara visited the Alhambra today.",["صح","غلط"],["True","False"],0,"Hoy hemos visitado la Alhambra.","Hoy hemos visitado la Alhambra."],
                   ["هيعملوا إيه بكرة؟","What will they do tomorrow?",["يرجعوا البيت","يروحوا الشاطئ","يزوروا متحف"],["Go home","Go to the beach","Visit a museum"],1,"Mañana vamos a ir a la playa.","Mañana vamos a ir a la playa."]] },
             { id:"rd-person", t:["سارة، مدرسة من فالنسيا","Sara, a teacher from Valencia"], k:["وصف شخص","Describing a person"],
               text:"Sara tiene treinta años y es de Valencia. Es profesora de inglés en una escuela pequeña. Vive con su marido y su hija de cinco años. Le gusta cocinar y los domingos hace paella para su familia. También le encanta leer novelas por la noche.",
@@ -3121,7 +3142,7 @@
           roleDlg: 0, roleIdx: 0, roleChoice: null, roleScore: 0, roleOptions: null,
           dailyIdx: 0, dailyRevealed: false, dailyChoices: {}, dailyOptions: {}, verbGroup: "all", verbQ: null, verbChoice: null, verbResult: null, verbValue: "", verbScore: 0, verbTotal: 0, verbStreak: 0, verbCounted: false,
           listenIdx: 0, listenChoice: null, listenScore: 0, listenTotal: 0, listenStreak: 0, listenCounted: false,
-          dictIdx: 0, dictValue: "", dictResult: null, dictCounted: false, dictAccents: true,
+          dictIdx: 0, dictValue: "", dictResult: null, dictCounted: false, dictAccents: false,
           shadowDlg: null, shadowIdx: 0, roleTypedValue: "", roleTypedResult: null, roleRevealed: false };
         if (mode === "verbs") { extraState.verbQ = makeVerbQuestion(trackId, "all"); }
         if (mode === "listenlab") { extraState.listenOrder = shuffleIdx((EXTRA[trackId].listening || []).length); extraState.dictOrder = shuffleIdx((EXTRA[trackId].dictation || []).length); }
@@ -3200,6 +3221,10 @@
         }, 1200);
       }
 
+      function isLearnerLine(dlg, ln) {
+        return !!dlg && !!ln && (ln[0] === dlg.learnerSpeaker ||
+          (!dlg.learnerSpeaker && (ln[0] === "أنت" || ln[0] === "Adiga" || ln[0] === "You")));
+      }
       var VERB_GROUPS = {
         "all": ["الكل", "All"], "regular-ar": ["منتظم -ar", "Regular -ar"],
         "regular-er": ["منتظم -er", "Regular -er"], "regular-ir": ["منتظم -ir", "Regular -ir"],
@@ -3209,6 +3234,36 @@
         "perfect": ["الماضي المركب", "Perfect tense"]
       };
       var VERB_PRONOUNS = ["yo", "tú", "él/ella/usted", "nosotros", "vosotros", "ellos/ustedes"];
+      /* gustar-type verbs do NOT conjugate with the person: the person is
+         an indirect-object pronoun (me/te/le/nos/os/les) and the verb
+         agrees with the thing liked (gusta singular, gustan plural). */
+      var GUSTAR_INDIRECT = ["me", "te", "le", "nos", "os", "les"];
+      var GUSTAR_FORMS = { "gustar": ["gusta", "gustan", "el café", "los libros"],
+        "encantar": ["encanta", "encantan", "la música", "las canciones"],
+        "doler": ["duele", "duelen", "la cabeza", "los pies"] };
+      function makeGustarQuestion(v, type) {
+        var gf = GUSTAR_FORMS[v[0]];
+        if (Math.random() < 0.5) {
+          var pi = Math.floor(Math.random() * 6);
+          var ans = GUSTAR_INDIRECT[pi];
+          var opts = shuffleArr([ans].concat(shuffleArr(GUSTAR_INDIRECT.filter(function (x) { return x !== ans; })).slice(0, 3)));
+          return { type: type === 1 ? "type" : "mcq", verb: v, pronoun: VERB_PRONOUNS[pi],
+            prompt: "___ " + gf[0] + " " + gf[2] + ". (" + v[0] + ", " + VERB_PRONOUNS[pi] + ")",
+            answer: ans, options: opts,
+            explain: UI_LANG === "en"
+              ? v[0] + " takes an indirect pronoun for the person: " + ans + " " + gf[0] + " " + gf[2] + " (" + VERB_PRONOUNS[pi] + "). The verb agrees with the thing, not the person."
+              : v[0] + " بياخد ضمير مفعول غير مباشر للشخص: " + ans + " " + gf[0] + " " + gf[2] + " (" + VERB_PRONOUNS[pi] + "). الفعل بيطابق الحاجة المحبوبة، مش الشخص." };
+        }
+        var plural = Math.random() < 0.5;
+        var ans2 = plural ? gf[1] : gf[0];
+        var thing = plural ? gf[3] : gf[2];
+        return { type: type === 1 ? "type" : "mcq", verb: v, pronoun: "me",
+          prompt: "Me ___ " + thing + ". (" + v[0] + ")",
+          answer: ans2, options: shuffleArr([gf[0], gf[1]]),
+          explain: UI_LANG === "en"
+            ? thing + (plural ? " is plural, so " : " is singular, so ") + ans2 + ". With " + v[0] + " the verb agrees with the thing."
+            : thing + (plural ? " جمع، فبنستخدم " : " مفرد، فبنستخدم ") + ans2 + ". مع " + v[0] + " الفعل بيطابق الحاجة." };
+      }
       function verbGroupLabel(g) { var r = VERB_GROUPS[g]; return r ? r[UI_LANG === "en" ? 1 : 0] : g; }
       function makeVerbQuestion(trackId, group) {
         var verbs = (EXTRA[trackId].verbs || []).filter(function (v) { return group === "all" || v[3] === group; });
@@ -3220,6 +3275,7 @@
             options: shuffleArr(sn[2].split(",")), explain: UI_LANG === "en" ? sn[4] : sn[3] };
         }
         var v = verbs[Math.floor(Math.random() * verbs.length)];
+        if (v[3] === "gustar") return makeGustarQuestion(v, type);
         var pi = Math.floor(Math.random() * 6);
         var forms = v[4].split(",");
         var answer = forms[pi];
@@ -3264,7 +3320,7 @@
             (extraState.verbGroup === g ? ' style="background:' + color + ';color:var(--on-color)"' : "") + ">" + esc(verbGroupLabel(g)) + "</button>";
         });
         h += "</div>";
-        if (q.type === "fill") {
+        if (q.type === "fill" || q.prompt) {
           h += '<p dir="ltr" style="margin:16px 0 0;font-size:19px;font-weight:700;text-align:left">' + esc(q.prompt) + "</p>";
         } else {
           h += '<p style="margin:16px 0 0;font-size:17px;line-height:1.9">' +
@@ -3305,10 +3361,14 @@
             esc(v[0]) + "</span> — " + esc(en ? v[2] : v[1]) + "</summary>" +
             '<div style="overflow-x:auto;margin-top:10px"><table dir="ltr" style="border-collapse:collapse;width:100%;font-size:15px;text-align:left">';
           VERB_PRONOUNS.forEach(function (pr, i) {
-            h += '<tr><td style="padding:6px 10px;border-bottom:1px solid var(--border);color:var(--dim)">' + esc(pr) +
+            var label = v[3] === "gustar" ? GUSTAR_INDIRECT[i] + " (" + pr + ")" : pr;
+            h += '<tr><td style="padding:6px 10px;border-bottom:1px solid var(--border);color:var(--dim)">' + esc(label) +
               '</td><td style="padding:6px 10px;border-bottom:1px solid var(--border);font-weight:700">' + esc(forms[i]) + "</td></tr>";
           });
           h += "</table></div>" +
+            (v[3] === "gustar" ? '<p style="margin:8px 0 0;font-size:14px;line-height:1.9;color:var(--dim)">' +
+              (en ? "The person is an indirect pronoun (me/te/le/nos/os/les); the verb agrees with the thing: " + GUSTAR_FORMS[v[0]][0] + " (singular) / " + GUSTAR_FORMS[v[0]][1] + " (plural)."
+                  : "الشخص ضمير مفعول غير مباشر (me/te/le/nos/os/les)، والفعل بيطابق الحاجة: " + GUSTAR_FORMS[v[0]][0] + " للمفرد و" + GUSTAR_FORMS[v[0]][1] + " للجمع.") + "</p>" : "") +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px"><p style="margin:0;line-height:1.9"><span dir="ltr">' +
             esc(v[5]) + "</span><br><span style=\"color:var(--dim)\">" + esc(en ? v[7] : v[6]) + "</span></p>" +
             listenHTML(track.id, v[5], null, v[5]) + "</div></details>";
@@ -3382,7 +3442,7 @@
           '" style="margin-top:12px;width:100%;min-height:52px;border-radius:14px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);padding:10px 14px;font-size:17px;text-align:left">' +
           '<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" data-dict-accents="1"' +
           (extraState.dictAccents ? " checked" : "") + "> " +
-          (en ? "Ignore accents when checking (á = a)" : "تجاهل الهمزات في التصحيح (á = a)") + "</label>";
+          (en ? "Ignore accents when checking (á = a)" : "تجاهل علامات النبر في التصحيح (á = a)") + "</label>";
         if (extraState.dictResult) h += '<p role="status" style="margin:12px 0 0;line-height:1.9">' + extraState.dictResult + "</p>";
         h += '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">' +
           '<button type="button" class="tool-btn" data-dict-check="1">' + (en ? "Check" : "صحّح لي") + "</button>" +
@@ -3429,6 +3489,11 @@
         // 4 verb conjugation
         var verbs = ex.verbs || [];
         shuffleArr(verbs.slice()).slice(0, 4).forEach(function (v) {
+          if (v[3] === "gustar") {
+            var gq = makeGustarQuestion(v, 0);
+            push("تصريف أفعال", "Verb conjugation", gq.prompt, gq.options.slice(), gq.options.indexOf(gq.answer), gq.explain);
+            return;
+          }
           var pi = Math.floor(Math.random() * 6), forms = v[4].split(","), ans = forms[pi];
           var distract = [];
           forms.forEach(function (f) { if (f !== ans && distract.indexOf(f) < 0) distract.push(f); });
@@ -3721,7 +3786,7 @@
           // Interactive role-play: learner supplies their own lines.
           var roleDlg = ex.dialogues[extraState.roleDlg % ex.dialogues.length];
           var userLines = roleDlg.lines.map(function (ln, idx) { return { ln: ln, idx: idx }; })
-            .filter(function (x) { return x.ln[0] === "أنت" || x.ln[0] === "Adiga" || x.ln[0] === "You"; });
+            .filter(function (x) { return isLearnerLine(roleDlg, x.ln); });
           h += '<section class="card" style="margin-top:16px"><h4 style="margin:0;font-size:17px;font-weight:800">🎭 لعب أدوار تفاعلي — ' + esc(roleDlg.title) + '</h4>';
           if (extraState.roleIdx >= userLines.length) {
             h += '<p style="margin:8px 0 0;line-height:1.9">خلصت لعب الأدوار ✅ نتيجتك ' + extraState.roleScore + ' من ' + userLines.length + '.</p>' +
@@ -3732,7 +3797,7 @@
             if (!extraState.roleOptions) {
               var distract = [];
               ex.dialogues.forEach(function (d) { d.lines.forEach(function (ln) {
-                if ((ln[0] === "أنت" || ln[0] === "Adiga" || ln[0] === "You" || ln[0] === "You") && ln[1] !== cur.ln[1]) distract.push(ln[1]);
+                if (isLearnerLine(d, ln) && ln[1] !== cur.ln[1]) distract.push(ln[1]);
               }); });
               extraState.roleOptions = shuffleArr([cur.ln[1]].concat(shuffleArr(distract).slice(0, 2)));
             }
@@ -3890,7 +3955,7 @@
               return '<label style="display:grid;gap:4px"><span dir="ltr" style="font-weight:700">' + esc(f) + '</span><input type="text" dir="ltr" data-a1-field="' + fi + '" value="' + esc((A1.fields || [])[fi] || "") + '" style="border-radius:12px;padding:12px;font-size:16px"></label>';
             }).join("") + "</div>");
           h += a1task("read", "a1.read",
-            '<div dir="ltr" style="margin-top:10px;line-height:1.9"><p><strong>Clínica San Martín</strong><br>Abierto de lunes a viernes, de nueve a dos.<br>Cerrado los sábados y domingos.</p>' +
+            '<div dir="ltr" style="margin-top:10px;line-height:1.9"><p><strong>Clínica San Martín</strong><br>Abierta de lunes a viernes, de nueve a dos.<br>Cerrada los sábados y domingos.</p>' +
             '<p><strong>Menú del día — 12 euros</strong><br>Primer plato: sopa o ensalada<br>Segundo plato: pollo o pescado<br>Postre y café incluidos</p></div>' +
             a1mcq("read1", "¿Cuándo está cerrada la clínica?", ["Los lunes", "Los sábados y domingos", "De nueve a dos"], 1) +
             a1mcq("read2", "¿Cuánto cuesta el menú del día?", ["Doce euros", "Dos euros", "Veinte euros"], 0));
@@ -4024,7 +4089,7 @@
         if (skTab && extraState) { skillState().tab = skTab.getAttribute("data-skill-tab"); render(false); return true; }
         var skSp = closest("[data-skill-sp]");
         if (skSp && extraState) { skillState().spIdx = parseInt(skSp.getAttribute("data-skill-sp"), 10); extraState.skillTranscript = ""; render(false); return true; }
-        if (closest("[data-skill-speak]")) { startFreeSpeech("skills-transcript"); return true; }
+        var skillSpeakBtn = closest("[data-skill-speak]"); if (skillSpeakBtn) { startFreeSpeech("skills-transcript", skillSpeakBtn); return true; }
         var skWr = closest("[data-skill-wr]");
         if (skWr && extraState) {
           var curWr = document.getElementById("skill-write-text");
@@ -4325,7 +4390,7 @@
         if (closest("[data-shadow-close]") && extraState) { extraState.shadowDlg = null; render(false); return true; }
         if ((closest("[data-extra-role-check]") || closest("[data-extra-role-reveal]")) && extraState) {
           var rd2 = EXTRA[view.track].dialogues[extraState.roleDlg % EXTRA[view.track].dialogues.length];
-          var ul2 = rd2.lines.filter(function (ln) { return ln[0] === "أنت" || ln[0] === "Adiga" || ln[0] === "You"; });
+          var ul2 = rd2.lines.filter(function (ln) { return isLearnerLine(rd2, ln); });
           var cur2 = ul2[extraState.roleIdx];
           var rInput = document.getElementById("role-input");
           if (rInput) extraState.roleTypedValue = rInput.value;
@@ -4360,7 +4425,7 @@
         if (rAns && extraState.roleChoice == null) {
           extraState.roleChoice = parseInt(rAns.getAttribute("data-extra-role-answer"), 10);
           var rd = EXTRA[view.track].dialogues[extraState.roleDlg % EXTRA[view.track].dialogues.length];
-          var ul = rd.lines.filter(function (ln) { return ln[0] === "أنت" || ln[0] === "Adiga" || ln[0] === "You"; });
+          var ul = rd.lines.filter(function (ln) { return isLearnerLine(rd, ln); });
           if (extraState.roleOptions[extraState.roleChoice] === ul[extraState.roleIdx][1]) extraState.roleScore++;
           render(false); return true;
         }
@@ -4568,7 +4633,7 @@
           return;
         }
 
-        if (closest("[data-a1-speak]")) { startFreeSpeech(); return; }
+        var a1SpeakBtn = closest("[data-a1-speak]"); if (a1SpeakBtn) { startFreeSpeech(null, a1SpeakBtn); return; }
         if (closest("[data-num-new]")) { numDrill = { n: Math.floor(Math.random() * 101), result: "" }; render(false); return; }
         if (closest("[data-num-check]") && numDrill) {
           var nin = document.getElementById("num-drill-input");
@@ -4882,7 +4947,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'hala-app-v11';
+      var APP_SW_CACHE = 'hala-app-v12';
       // The update button occupies the install button's slot: it appears
       // there only when a genuinely newer version exists, and after the
       // update + reload it hides again and the install button returns
