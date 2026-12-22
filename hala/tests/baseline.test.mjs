@@ -303,7 +303,7 @@ test('update notice: shows with button, dismiss hides notice only, no repeat sam
 
 test('share link, honest audio notes and update-check caching', () => {
   assert.doesNotMatch(html, /ahmedshafik5050\.github\.io\/spanish-somali-app/);
-  assert.match(html, /https:\/\/kalamna-app\.pages\.dev\//);
+  assert.match(html, /https:\/\/hala-espani\.pages\.dev\//);
   // Date.now cache-buster only on the explicit update click (network
   // bypass, never stored); the periodic check stays a plain sw.js fetch.
   assert.match(html, /fetch\('\.\/sw\.js', \{ cache: 'no-store' \}\)/);
@@ -519,7 +519,7 @@ test('SW install is atomic: shell failure rejects, optional failure does not', a
       match: async () => undefined };
     const fetchMock = async url => {
       const u = String(url);
-      assert.match(u, /update-check=hala-app-v1-\d+/, 'timestamped marker');
+      assert.match(u, /update-check=hala-app-v2-\d+/, 'timestamped marker');
       if (u.startsWith(failUrl)) return { ok: false, status: 500, text: async () => 'err', clone() { return this; } };
       return { ok: true, text: async () => 'FRESH', clone() { return this; } };
     };
@@ -547,10 +547,10 @@ test('update flow: numeric compare, waiting worker offline, stale shell refused'
   const a = loadApp({ fetch: async url => ({ ok: true, text: async () => swText, json: async () => ({}) }) });
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, true, 'v9 is not newer than v22');
-  swText = "const APP_CACHE = 'hala-app-v2';";
+  swText = "const APP_CACHE = 'hala-app-v3';";
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, false);
-  assert.match(a.els['update-notice-text'].textContent, /v2/);
+  assert.match(a.els['update-notice-text'].textContent, /v3/);
   // Waiting worker: button stays even if the check then fails (offline).
   const b = loadApp({ fetch: async () => { throw new Error('offline'); } });
   b.run('swRegistration = { waiting: { postMessage() {} } };');
@@ -839,4 +839,77 @@ test('merge semantics keep stats; daily is retrieval not listening; lang/dir; he
   assert.match(headers, /X-Content-Type-Options: nosniff/);
   for (const k of ['home.settingsTitle', 'home.export', 'lessons.title', 'lessons.choose', 'storage.session'])
     assert.ok(html.includes('"' + k + '"'), k);
+});
+
+test('review P1-1: boot repair unregisters only own-scope service worker', () => {
+  assert.match(html, /regs\.filter\(function \(r\) \{ return r\.scope === ownScope; \}\)/);
+  assert.match(html, /new URL\("\.\/", window\.location\.href\)\.href/);
+  assert.doesNotMatch(html, /regs\.map\(function \(r\) \{ return r\.unregister/);
+});
+
+test('review P1-2: import backup failure asks, cancel leaves progress unchanged', async () => {
+  const seedProgress = { lessons: { 'es:es-1': { score: 5, total: 5 } }, known: {}, activities: {} };
+  const m = new Map([['hala-progress-v1', JSON.stringify(seedProgress)]]);
+  const local = { getItem: k => m.has(k) ? m.get(k) : null,
+    setItem: (k, v) => { if (k === 'lang-progress-backup-before-import') throw new Error('quota'); m.set(k, String(v)); },
+    removeItem: k => m.delete(k), _m: m };
+  const incoming = { app: 'hala-espani-app', version: 3,
+    progress: { lessons: { 'es:es-2': { score: 3, total: 5 } }, known: {}, activities: {} } };
+  const target = () => ({ hasAttribute: n => n === 'data-import-progress',
+    files: [{ text: async () => JSON.stringify(incoming) }], value: 'x' });
+  // replace=yes, continue-without-backup=no -> cancelled untouched
+  const a = loadApp({ local, confirms: [true, false] });
+  a.dispatch('change', target()); await tick();
+  assert.equal(a.run('Object.keys(progress.lessons).length'), 1);
+  assert.equal(a.run('progress.lessons["es:es-1"].score'), 5);
+  // replace=yes, continue-without-backup=yes -> imports, no backup claimed/stored
+  const b = loadApp({ local, confirms: [true, true] });
+  b.dispatch('change', target()); await tick();
+  assert.equal(b.run('progress.lessons["es:es-2"].score'), 3);
+  assert.equal(m.has('lang-progress-backup-before-import'), false);
+  assert.match(html, /من غير نسخة احتياطية من تقدمك السابق، زي ما اخترت/);
+  assert.match(html, /backupSaved = window\.localStorage\.getItem\("lang-progress-backup-before-import"\) === backupRaw/);
+});
+
+test('review P1-2: import save failure / session-only is not claimed permanent', async () => {
+  const incoming = { app: 'hala-espani-app', version: 3,
+    progress: { lessons: { 'es:es-2': { score: 3, total: 5 } }, known: {}, activities: {} } };
+  const target = () => ({ hasAttribute: n => n === 'data-import-progress',
+    files: [{ text: async () => JSON.stringify(incoming) }], value: 'x' });
+  const m = new Map();
+  const local = { getItem: k => m.has(k) ? m.get(k) : null,
+    setItem: (k, v) => { if (k === 'hala-progress-v1') throw new Error('quota'); m.set(k, String(v)); },
+    removeItem: k => m.delete(k), _m: m };
+  // local save fails -> session fallback -> temporary, backup verified present
+  const a = loadApp({ local, confirms: [true] });
+  a.dispatch('change', target()); await tick();
+  assert.equal(a.run('progressStorageMode'), 'session');
+  assert.equal(m.has('lang-progress-backup-before-import'), true);
+  assert.match(html, /الحفظ مؤقت في الجلسة دي بس ومش دائم/);
+  // both storages fail -> saveProgress false branch, no permanent-success claim
+  const b = loadApp({ local, confirms: [true] });
+  b.run('window.sessionStorage.setItem = function () { throw new Error("quota"); };');
+  b.dispatch('change', target()); await tick();
+  assert.equal(b.run('progressStorageMode'), 'none');
+  assert.match(html, /var importSaved = saveProgress\(\);/);
+  assert.match(html, /if \(!importSaved\)/);
+});
+
+test('review P2: mic consent withdraw, home lang/dir, reduced motion, APP_URL, version sync', () => {
+  const a = loadApp({ seed: { 'hala-settings-v1': JSON.stringify({ micConsent: true }) } });
+  a.run('view={name:"home"}; render(false);');
+  assert.match(a.app.innerHTML, /data-withdraw-mic-consent/);
+  assert.match(a.app.innerHTML, /lang="es" dir="ltr"/);
+  a.click({ '[data-withdraw-mic-consent]': {} });
+  assert.equal(a.run('loadSettings().micConsent'), false);
+  assert.equal(a.run('activeRecognition'), null);
+  assert.match(html, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?transition: none !important/);
+  assert.equal((html.match(/var APP_URL =/g) || []).length, 1);
+  assert.match(html, /var APP_URL = "https:\/\/hala-espani\.pages\.dev\/";/);
+  assert.doesNotMatch(html, /kalamna-app\.pages\.dev\/hala/);
+  assert.match(a.run('certText(TRACKS[0])'), /https:\/\/hala-espani\.pages\.dev\//);
+  const pageVer = html.match(/APP_SW_CACHE = '(hala-app-v\d+)'/)[1];
+  const swVer = sw.match(/APP_CACHE = '(hala-app-v\d+)'/)[1];
+  assert.equal(pageVer, swVer);
+  assert.equal(pageVer, 'hala-app-v2');
 });

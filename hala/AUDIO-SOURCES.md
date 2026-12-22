@@ -6,6 +6,14 @@ speaker, licence, or dialect. Last audited: 2026-12-16.
 Dialogue full-readings are browser speech synthesis, labelled as such in
 the app, and are not recordings.
 
+> **OPEN LAUNCH GATE (راشد review, 2026-12-22):** audio rights/source are
+> unresolved — es-001–es-050 are AI-generated with generator/terms unknown,
+> es-051–es-110 source/licence unknown, dialect undocumented. This is not
+> fixed by code and no source is invented here. Before a wide public launch,
+> Ahmed must either document the generator/source + terms, or replace the
+> clips with documented-licence recordings. Honest in-app labelling stays
+> until then.
+
 ## Spanish
 
 ### es-001–es-050 (lessons es-1–es-5) — AI-generated (embedded metadata)
