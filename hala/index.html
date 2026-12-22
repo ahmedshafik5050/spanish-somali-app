@@ -8,6 +8,23 @@
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="icon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
+    <script>
+      // Capture Chrome's install prompt as early as possible: the main
+      // script sits at the end of a large page, and beforeinstallprompt
+      // can fire before it runs, which would lose the one-tap install.
+      window.__halaInstallPrompt = null;
+      window.__halaAppInstalled = false;
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        window.__halaInstallPrompt = e;
+        window.dispatchEvent(new Event("hala-install-available"));
+      });
+      window.addEventListener("appinstalled", function () {
+        window.__halaAppInstalled = true;
+        window.__halaInstallPrompt = null;
+        window.dispatchEvent(new Event("hala-app-installed"));
+      });
+    </script>
     <meta name="theme-color" content="#0f766e" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -232,7 +249,7 @@
       <button type="button" id="installed-message-close" aria-label="إغلاق رسالة التثبيت">تمام</button>
     </div>
     <div class="install-help" id="install-help" role="status" aria-live="polite" hidden>
-      <span>للتثبيت: دوس على قائمة كروم (التلات نقط ⋮) فوق، وبعدين اختار «Install app / تثبيت التطبيق».</span>
+      <span>كروم لسه ما عرضش نافذة التثبيت المباشرة (بيحتاج تستخدم التطبيق شوية الأول، أو التطبيق مثبت أصلًا). استخدم التطبيق نص دقيقة وجرّب الزر تاني، أو ثبّت من قائمة كروم (التلات نقط ⋮) فوق واختار «Install app / تثبيت التطبيق».</span>
       <button type="button" id="install-help-close" aria-label="إغلاق إرشاد التثبيت">تمام</button>
     </div>
     <div class="update-notice" id="update-notice" role="status" aria-live="polite" hidden>
@@ -1010,7 +1027,7 @@
         "جاري التحديث…": "Updating…",
         "تعذر التحديث — النسخة الحالية شغالة": "Update failed — current version still works",
         "تمام": "OK",
-        "للتثبيت: دوس على قائمة كروم (التلات نقط ⋮) فوق، وبعدين اختار «Install app / تثبيت التطبيق».": "To install: tap the Chrome menu (three dots ⋮) at the top, then choose “Install app”.",
+        "كروم لسه ما عرضش نافذة التثبيت المباشرة (بيحتاج تستخدم التطبيق شوية الأول، أو التطبيق مثبت أصلًا). استخدم التطبيق نص دقيقة وجرّب الزر تاني، أو ثبّت من قائمة كروم (التلات نقط ⋮) فوق واختار «Install app / تثبيت التطبيق».": "Chrome has not offered the direct install prompt yet (it needs a little use of the app first, or the app is already installed). Use the app for half a minute and try the button again, or install from the Chrome menu (three dots ⋮) at the top and choose “Install app”.",
         "للتثبيت على آيفون/آيباد: افتح الرابط في Safari، دوس زر المشاركة (المربع والسهم لفوق)، وبعدين اختار «Add to Home Screen / إضافة إلى الشاشة الرئيسية».": "To install on iPhone/iPad: open the link in Safari, tap the Share button (square with arrow), then choose “Add to Home Screen”.",
         "أهلًا بيك في": "Welcome to",
         "! هنا هتتعلم": "! Here you will learn",
@@ -1581,7 +1598,7 @@
         var ih = document.querySelector("#install-help span");
         if (ih) ih.textContent = /iPhone|Safari|آيفون/.test(ih.textContent)
           ? (en ? "To install on iPhone/iPad: open the link in Safari, tap the Share button (square with arrow), then choose “Add to Home Screen”." : "للتثبيت على آيفون/آيباد: افتح الرابط في Safari، دوس زر المشاركة (المربع والسهم لفوق)، وبعدين اختار «Add to Home Screen / إضافة إلى الشاشة الرئيسية».")
-          : (en ? "To install: tap the Chrome menu (three dots ⋮) at the top, then choose “Install app”." : "للتثبيت: دوس على قائمة كروم (التلات نقط ⋮) فوق، وبعدين اختار «Install app / تثبيت التطبيق».");
+          : (en ? "Chrome has not offered the direct install prompt yet (it needs a little use of the app first, or the app is already installed). Use the app for half a minute and try the button again, or install from the Chrome menu (three dots ⋮) at the top and choose “Install app”." : "كروم لسه ما عرضش نافذة التثبيت المباشرة (بيحتاج تستخدم التطبيق شوية الأول، أو التطبيق مثبت أصلًا). استخدم التطبيق نص دقيقة وجرّب الزر تاني، أو ثبّت من قائمة كروم (التلات نقط ⋮) فوق واختار «Install app / تثبيت التطبيق».");
         document.querySelectorAll("#installed-message-close,#install-help-close").forEach(function (b) { b.textContent = en ? "OK" : "تمام"; b.setAttribute("aria-label", en ? "Close" : "إغلاق"); });
       }
       function setUILang(lang) {
@@ -4963,7 +4980,7 @@
       // after a successful update and reappears only when the published
       // service-worker version differs from this build, or a worker is
       // already waiting to activate.
-      var APP_SW_CACHE = 'hala-app-v13';
+      var APP_SW_CACHE = 'hala-app-v14';
       // The update button occupies the install button's slot: it appears
       // there only when a genuinely newer version exists, and after the
       // update + reload it hides again and the install button returns
@@ -5186,7 +5203,7 @@
         var installedMessageClose = document.getElementById("installed-message-close");
         var installHelp = document.getElementById("install-help");
         var installHelpClose = document.getElementById("install-help-close");
-        var deferredPrompt = null;
+        var deferredPrompt = window.__halaInstallPrompt || null;
 
         function isStandalone() {
           return window.matchMedia("(display-mode: standalone)").matches ||
@@ -5210,8 +5227,8 @@
                 ? "To install on iPhone/iPad: open the link in Safari, tap the Share button (square with arrow), then choose “Add to Home Screen”."
                 : "للتثبيت على آيفون/آيباد: افتح الرابط في Safari، دوس زر المشاركة (المربع والسهم لفوق)، وبعدين اختار «Add to Home Screen / إضافة إلى الشاشة الرئيسية».")
               : (enHelp
-                ? "To install: tap the Chrome menu (three dots ⋮) at the top, then choose “Install app”."
-                : "للتثبيت: دوس على قائمة كروم (التلات نقط ⋮) فوق، وبعدين اختار «Install app / تثبيت التطبيق».");
+                ? "Chrome has not offered the direct install prompt yet (it needs a little use of the app first, or the app is already installed). Use the app for half a minute and try the button again, or install from the Chrome menu (three dots ⋮) at the top and choose “Install app”."
+                : "كروم لسه ما عرضش نافذة التثبيت المباشرة (بيحتاج تستخدم التطبيق شوية الأول، أو التطبيق مثبت أصلًا). استخدم التطبيق نص دقيقة وجرّب الزر تاني، أو ثبّت من قائمة كروم (التلات نقط ⋮) فوق واختار «Install app / تثبيت التطبيق».");
           }
           installHelp.hidden = false;
         }
@@ -5241,16 +5258,23 @@
         var standaloneQuery = window.matchMedia("(display-mode: standalone)");
         if (standaloneQuery.addEventListener) standaloneQuery.addEventListener("change", refreshInstallVisibility);
 
-        window.addEventListener("beforeinstallprompt", function (e) {
-          e.preventDefault();
-          deferredPrompt = e;
+        window.addEventListener("hala-install-available", function () {
+          deferredPrompt = window.__halaInstallPrompt || deferredPrompt;
           if (installHelp) installHelp.hidden = true;
           refreshInstallVisibility();
         });
 
-        window.addEventListener("appinstalled", function () { markInstalled(true); });
+        window.addEventListener("hala-app-installed", function () { markInstalled(true); });
+        if (window.__halaAppInstalled) markInstalled(false);
+        // Already installed (opened from a browser tab): hide the button.
+        if (navigator.getInstalledRelatedApps) {
+          navigator.getInstalledRelatedApps().then(function (apps) {
+            if (apps && apps.length) markInstalled(false);
+          }).catch(function () {});
+        }
 
         installBtn.addEventListener("click", function () {
+          if (!deferredPrompt) deferredPrompt = window.__halaInstallPrompt || null;
           if (!deferredPrompt) {
             // Chrome may suppress the prompt after uninstall/dismissal; keep the
             // button visible and explain the manual menu route instead.
@@ -5260,6 +5284,7 @@
           }
           var promptEvent = deferredPrompt;
           deferredPrompt = null;
+          window.__halaInstallPrompt = null;
           promptEvent.prompt();
           promptEvent.userChoice.then(function (choice) {
             if (choice && choice.outcome === "accepted") {

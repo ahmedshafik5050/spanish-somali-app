@@ -479,9 +479,18 @@ test('update loop regression: new SW installs fresh shell, never poisoned by old
 test('PWA manifest/icons/persist and dark-mode on-color contrast', () => {
   const man = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
   assert.equal(man.id, './');
-  // Clean-clone truth: PNG icons are not in the repo (UTF-8-only push),
-  // so no manifest/HTML reference may point at a missing PNG.
+  // PNG icons are generated locally but cannot be pushed through the
+  // UTF-8-only connector yet, so the manifest must not reference them
+  // until they are uploaded; current Chrome accepts the SVG icons.
   assert.ok(man.icons.length >= 3 && man.icons.every(i => i.src === 'icon.svg'));
+  assert.equal(man.prefer_related_applications, false);
+  assert.ok(man.related_applications.some(a => a.platform === 'webapp'));
+  for (const [file, size] of [['icon-192.png',192],['icon-512.png',512],['icon-maskable-512.png',512],['icon-180.png',180]]) {
+    const buf = fs.readFileSync(path.join(root, file));
+    assert.equal(buf.toString('ascii', 1, 4), 'PNG', file + ' is a PNG');
+    assert.equal(buf.readUInt32BE(16), size, file + ' width');
+    assert.equal(buf.readUInt32BE(20), size, file + ' height');
+  }
   assert.ok(man.icons.some(i => i.sizes === '192x192' && i.purpose === 'any'));
   assert.ok(man.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'));
   assert.doesNotMatch(html, /icon-\d+\.png/);
@@ -519,7 +528,7 @@ test('SW install is atomic: shell failure rejects, optional failure does not', a
       match: async () => undefined };
     const fetchMock = async url => {
       const u = String(url);
-      assert.match(u, /update-check=hala-app-v12-\d+/, 'timestamped marker');
+      assert.match(u, /update-check=hala-app-v14-\d+/, 'timestamped marker');
       if (u.startsWith(failUrl)) return { ok: false, status: 500, text: async () => 'err', clone() { return this; } };
       return { ok: true, text: async () => 'FRESH', clone() { return this; } };
     };
@@ -762,7 +771,7 @@ test('English leaks fixed; generated badge; audio counter range; share restore',
   assert.match(html, /من 410 صوتًا/);
   assert.match(html, /shareBtn\.textContent = UI_LANG === "en" \? "🔗 Share app" : "🔗 مشاركة التطبيق";/);
   assert.match(html, /btn\.textContent = enUI \? 'Updating…' : 'جاري التحديث…';/);
-  assert.match(html, /enHelp[\s\S]{0,200}To install: tap the Chrome menu/);
+  assert.match(html, /enHelp[\s\S]{0,200}Chrome has not offered the direct install prompt/);
 });
 
 
@@ -911,7 +920,7 @@ test('review P2: mic consent withdraw, home lang/dir, reduced motion, APP_URL, v
   const pageVer = html.match(/APP_SW_CACHE = '(hala-app-v\d+)'/)[1];
   const swVer = sw.match(/APP_CACHE = '(hala-app-v\d+)'/)[1];
   assert.equal(pageVer, swVer);
-  assert.equal(pageVer, 'hala-app-v12');
+  assert.equal(pageVer, 'hala-app-v14');
 });
 
 test('A1 expansion: 12 new lessons, grammar/dialogues/situations, gTTS audio packs', () => {
@@ -1213,7 +1222,7 @@ test('v11 vocabulary expansion: 12 new lessons, no duplicate headwords, exam poo
   // question repeated in the es-29 performance review.
   assert.equal(heads.length - new Set(heads).size, 2, 'duplicate Spanish headwords');
   assert.equal(a.run('allCards(TRACKS[0]).length'), 410);
-  assert.match(html, /hala-app-v12/);
+  assert.match(html, /hala-app-v14/);
   assert.match(html, /111-410/);
   const audioDoc = fs.readFileSync(path.join(root, 'AUDIO-SOURCES.md'), 'utf8');
   assert.match(audioDoc, /es-111–es-410 \(lessons es-12–es-41\)/);
@@ -1267,4 +1276,43 @@ test('v12 Rashid fixes: gustar logic, listening, mic toggle, learnerSpeaker, aye
   assert.equal(b.run('window.__sr[0].stopped'), 1, 'second press stops');
   assert.equal(b.run('activeRecognition'), null);
   assert.equal(b.run('window.__btn.textContent'), '🎙️');
+});
+
+test('v13 slow playback: 0.6x actually applied to recordings and TTS, survives rate reset', async () => {
+  assert.doesNotMatch(html, /0\.75×/);
+  assert.match(html, /بطيء 0\.6×/);
+  const a = loadApp();
+  assert.equal(a.run('SLOW_RATE'), 0.6);
+  // Recording: capture the Audio element; simulate an Android webview
+  // resetting playbackRate to 1 on metadata load, then fire the handler.
+  a.run('window.__audios=[]; Audio=class{constructor(src){this.src=src;this.handlers={};window.__audios.push(this);}' +
+        'addEventListener(t,fn){(this.handlers[t]||=[]).push(fn);}' +
+        'play(){this.playedRate=this.playbackRate;return Promise.resolve();} pause(){}};');
+  a.run('playRecording("data:audio/mpeg;base64,AAAA", SLOW_RATE, function(){}, function(){});');
+  await tick(); await tick();
+  assert.ok(a.run('window.__audios.length') >= 1, 'audio element created');
+  assert.equal(a.run('window.__audios[0].playbackRate'), 0.6);
+  assert.equal(a.run('window.__audios[0].defaultPlaybackRate'), 0.6);
+  assert.equal(a.run('window.__audios[0].playedRate'), 0.6, 'rate applied at play time');
+  a.run('window.__audios[0].playbackRate=1; window.__audios[0].handlers.loadedmetadata.forEach(f=>f());');
+  assert.equal(a.run('window.__audios[0].playbackRate'), 0.6, 'rate re-applied after reset');
+  // TTS: utterance.rate must be the slow rate, distinct from normal 0.92.
+  a.run('window.__utts=[]; SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};' +
+        'window.speechSynthesis={getVoices:()=>[({lang:"es-ES"})],addEventListener(){},removeEventListener(){},cancel(){},resume(){},speak(u){window.__utts.push(u);}};');
+  a.run('speakText("Hola", "es-ES", SLOW_RATE, function(){});');
+  assert.equal(a.run('window.__utts.length'), 1);
+  assert.equal(a.run('window.__utts[0].rate'), 0.6);
+});
+
+test('v14 install: prompt captured early in head, one-tap native prompt', () => {
+  const head = html.slice(0, html.indexOf('</head>'));
+  assert.match(head, /__halaInstallPrompt/, 'early capture in head');
+  assert.match(head, /beforeinstallprompt/, 'head listens before body parses');
+  assert.ok(head.indexOf('__halaInstallPrompt') < html.indexOf('id="install-app-btn"'),
+    'capture registered before install button exists');
+  assert.match(html, /deferredPrompt = window\.__halaInstallPrompt \|\| null/);
+  assert.match(html, /hala-install-available/);
+  assert.match(html, /getInstalledRelatedApps/, 'already-installed detection');
+  assert.match(html, /promptEvent\.prompt\(\)/, 'button triggers native prompt');
+  assert.match(html, /كروم لسه ما عرضش نافذة التثبيت المباشرة/, 'clearer fallback wording');
 });
