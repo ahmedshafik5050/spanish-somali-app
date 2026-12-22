@@ -25,6 +25,13 @@ described as native-speaker Lingua Libre recordings.
 No speaker, source URL, or licence record exists locally (encoder tag
 only). Any Lingua Libre attribution for these is currently unverified.
 
+### es-111–es-230 (lessons es-12–es-23) — AI-generated, documented
+Generated 2026-12-22 with Google Translate TTS via gTTS (lang="es", Spanish
+voice), at Ahmed's request to complete A1 content. Machine-generated speech,
+not native-speaker recordings; labelled as such in the app audio note.
+Generator: gTTS (Google Translate text-to-speech). Terms: Google Translate
+TTS output terms apply; no native-speaker claim is made.
+
 ### Spanish dialect
 Not documented. Nothing local states whether the recordings use seseo
 (c/z as “s”) or Peninsular θ (c/z as “th”); the written pronunciation
@@ -38,7 +45,7 @@ pending a listening check on c/z items or source records.
 2. Listening check for Spanish c/z dialect, documented per lesson.
 
 
-## Per-clip index (110 clips)
+## Per-clip index (230 clips)
 
 | Audio | Lesson | Text | Source status |
 |---|---|---|---|
@@ -152,3 +159,123 @@ pending a listening check on c/z items or source records.
 | es-108 | es-11 | lento | Source/licence/dialect not recorded — unverified |
 | es-109 | es-11 | feliz | Source/licence/dialect not recorded — unverified |
 | es-110 | es-11 | amigo | Source/licence/dialect not recorded — unverified |
+| es-111 | es-12 | ¿Cuántos años tienes? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-112 | es-12 | Tengo treinta años | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-113 | es-12 | Soy egipcio / egipcia | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-114 | es-12 | Vivo en Egipto | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-115 | es-12 | Hablo árabe y un poco de español | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-116 | es-12 | ¿Cómo se escribe? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-117 | es-12 | diez, veinte, treinta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-118 | es-12 | cincuenta, cien, mil | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-119 | es-12 | Soy de Egipto y vivo en Alejandría | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-120 | es-12 | Tengo treinta y cinco años y hablo árabe | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-121 | es-13 | ¿Qué hora es? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-122 | es-13 | Es la una | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-123 | es-13 | Son las dos y media | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-124 | es-13 | ¿Qué día es hoy? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-125 | es-13 | el lunes | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-126 | es-13 | el viernes | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-127 | es-13 | enero | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-128 | es-13 | diciembre | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-129 | es-13 | Nos vemos la semana que viene | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-130 | es-13 | Mi cumpleaños es en mayo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-131 | es-14 | Me levanto temprano | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-132 | es-14 | Me ducho | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-133 | es-14 | Desayuno en casa | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-134 | es-14 | Voy al trabajo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-135 | es-14 | Vuelvo a casa | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-136 | es-14 | Ceno con mi familia | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-137 | es-14 | Me acuesto temprano | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-138 | es-14 | todos los días | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-139 | es-14 | Siempre me levanto a las siete | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-140 | es-14 | Normalmente ceno a las ocho | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-141 | es-15 | Me gusta la música | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-142 | es-15 | No me gusta el café | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-143 | es-15 | Me gustan los libros | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-144 | es-15 | Prefiero el té | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-145 | es-15 | jugar al fútbol | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-146 | es-15 | leer | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-147 | es-15 | ver películas | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-148 | es-15 | escuchar música | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-149 | es-15 | En mi tiempo libre, leo libros | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-150 | es-15 | Me gusta jugar al fútbol con mis amigos | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-151 | es-16 | alto / alta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-152 | es-16 | bajo / baja | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-153 | es-16 | joven | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-154 | es-16 | viejo / vieja | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-155 | es-16 | simpático / simpática | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-156 | es-16 | el abuelo / la abuela | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-157 | es-16 | el primo / la prima | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-158 | es-16 | casado / casada | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-159 | es-16 | Mi hermana es alta y tiene el pelo negro. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-160 | es-16 | Mi mujer es simpática y tiene los ojos marrones. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-161 | es-17 | la cocina | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-162 | es-17 | el dormitorio | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-163 | es-17 | el salón | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-164 | es-17 | la calle | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-165 | es-17 | cerca de | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-166 | es-17 | lejos de | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-167 | es-17 | a la derecha | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-168 | es-17 | a la izquierda | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-169 | es-17 | Siga todo recto y luego a la derecha. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-170 | es-17 | La farmacia está enfrente del banco. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-171 | es-18 | la camisa | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-172 | es-18 | el pantalón | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-173 | es-18 | el vestido | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-174 | es-18 | los zapatos | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-175 | es-18 | la talla | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-176 | es-18 | más barato | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-177 | es-18 | en efectivo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-178 | es-18 | con tarjeta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-179 | es-18 | ¿Puedo probármelo? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-180 | es-18 | Es demasiado caro. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-181 | es-19 | Quisiera un café, por favor. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-182 | es-19 | Está delicioso | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-183 | es-19 | sin azúcar | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-184 | es-19 | con leche | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-185 | es-19 | para llevar | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-186 | es-19 | la cuenta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-187 | es-19 | la propina | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-188 | es-19 | el camarero / la camarera | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-189 | es-19 | ¿Me trae la cuenta, por favor? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-190 | es-19 | ¿Tienen una mesa para dos, por favor? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-191 | es-20 | el avión | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-192 | es-20 | el aeropuerto | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-193 | es-20 | la parada | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-194 | es-20 | el metro | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-195 | es-20 | el taxi | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-196 | es-20 | de ida y vuelta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-197 | es-20 | la maleta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-198 | es-20 | el pasaporte | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-199 | es-20 | Quiero un billete para Madrid, por favor | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-200 | es-20 | ¿A qué hora sale el tren? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-201 | es-21 | el teléfono | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-202 | es-21 | el número de teléfono | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-203 | es-21 | el mensaje | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-204 | es-21 | la cita | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-205 | es-21 | el sábado | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-206 | es-21 | por la mañana | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-207 | es-21 | tarde | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-208 | es-21 | mañana | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-209 | es-21 | ¿Puedes llamarme? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-210 | es-21 | ¿Dónde quedamos? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-211 | es-22 | Voy a viajar | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-212 | es-22 | Vamos a comer | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-213 | es-22 | Puedo ayudarte | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-214 | es-22 | Tengo que trabajar | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-215 | es-22 | No puedo hoy | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-216 | es-22 | Quiero aprender español | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-217 | es-22 | Mañana voy a descansar | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-218 | es-22 | ¿Quieres venir? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-219 | es-22 | El fin de semana vamos a descansar | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-220 | es-22 | Tengo que estudiar esta noche | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-221 | es-23 | Perdona, ¿dónde está el mercado? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-222 | es-23 | Hoy hace buen tiempo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-223 | es-23 | Mi familia vive en Alejandría | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-224 | es-23 | ¿A qué hora abre la tienda? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-225 | es-23 | Necesito un médico, por favor | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-226 | es-23 | Este libro es muy interesante | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-227 | es-23 | ¿Cuánto cuestan las manzanas? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-228 | es-23 | Me levanto a las seis | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-229 | es-23 | Trabajo de lunes a viernes por la mañana | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-230 | es-23 | ¿Te gusta el café con leche? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
