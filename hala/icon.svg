@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>هلا إسباني — Hala Español</title>
+  <rect width="512" height="512" fill="#c2410c"/>
+  <polygon points="0,512 512,512 512,0" fill="#f59e0b"/>
+  <polygon points="150,350 150,450 260,350" fill="#ffffff"/>
+  <rect x="56" y="116" width="400" height="260" rx="64" fill="#ffffff"/>
+  <text x="256" y="252" font-family="'Noto Kufi Arabic','Segoe UI',Tahoma,Arial,sans-serif" font-size="82" font-weight="800" fill="#c2410c" text-anchor="middle">هلا إسباني</text>
+  <text x="256" y="336" font-family="Arial,Helvetica,sans-serif" font-size="46" font-weight="bold" text-anchor="middle"><tspan fill="#c2410c">ES</tspan><tspan fill="#78716c"> · </tspan><tspan fill="#b45309">¡Hola!</tspan></text>
+</svg>

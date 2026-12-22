@@ -1,0 +1,842 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+
+function storage(seed = {}) {
+  const m = new Map(Object.entries(seed));
+  return { getItem: k => m.has(k) ? m.get(k) : null,
+           setItem: (k, v) => m.set(k, String(v)),
+           removeItem: k => m.delete(k), _m: m };
+}
+function makeEl(id = '') {
+  const e = { id, style: {}, dataset: {}, classList: { add(){}, remove(){}, toggle(){} },
+    textContent: '', innerHTML: '', hidden: false, disabled: false, value: '', files: [],
+    handlers: {}, attrs: {}, focused: false,
+    addEventListener(t, fn) { (e.handlers[t] ||= []).push(fn); },
+    removeEventListener() {},
+    setAttribute(k, v) { e.attrs[k] = String(v); },
+    getAttribute(k) { return k in e.attrs ? e.attrs[k] : null; },
+    hasAttribute(k) { return k in e.attrs; },
+    querySelector(sel) {
+      const m = sel.match(/\[data-focus-key="([^"]+)"\]/);
+      if (m && e.innerHTML.includes(`data-focus-key="${m[1]}"`)) {
+        const found = makeEl(); found.attrs['data-focus-key'] = m[1]; found.focus = () => { found.focused = true; e._focused = found; }; return found;
+      }
+      return makeEl();
+    },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    focus() { e.focused = true; },
+    click() {}, appendChild() {}, removeChild() {}, select() {} };
+  return e;
+}
+function loadApp(opts = {}) {
+  const local = opts.local || storage(opts.seed);
+  const session = storage();
+  const els = {};
+  const document = { body: makeEl('body'), documentElement: makeEl('html'), title: '', activeElement: null,
+    getElementById: id => els[id] ||= makeEl(id),
+    querySelector: () => makeEl(), querySelectorAll: () => [],
+    createElement: () => makeEl(), createTextNode: t => ({nodeValue:t}), createTreeWalker: () => ({ nextNode: () => false, currentNode: null }),
+    addEventListener() {}, execCommand: () => true };
+  const confirms = [...(opts.confirms || [])];
+  const cacheStore = new Map();
+  const caches = { open: async () => ({ match: async u => cacheStore.get(String(u)) || null,
+      put: async (u, r) => cacheStore.set(String(u), r), addAll: async () => {} }),
+    match: async u => cacheStore.get(String(u)) || null, keys: async () => [] };
+  const fetchImpl = opts.fetch || (async url => {
+    const u = String(url);
+    if (u.startsWith('data:')) return { ok: true, blob: async () => new Blob([Buffer.from(u.split(',')[1] || '', 'base64')]) };
+    const rel = u.replace(/^\.\//, '').split('?')[0];
+    const file = path.join(root, rel);
+    if (fs.existsSync(file)) return { ok: true, json: async () => JSON.parse(fs.readFileSync(file, 'utf8')),
+      text: async () => fs.readFileSync(file, 'utf8') };
+    return { ok: false, status: 404, json: async () => ({}), text: async () => '' };
+  });
+  const window = { document, localStorage: local, sessionStorage: session,
+    location: { href: 'https://kalamna-app.pages.dev/', origin: 'https://kalamna-app.pages.dev' },
+    history: { state: null, replaceState() {}, pushState() {} },
+    navigator: { userAgent: 'node', standalone: false },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout,
+    setInterval: () => 0, scrollTo() {}, open: () => null,
+    confirm: () => confirms.length ? confirms.shift() : true, prompt: () => null,
+    speechSynthesis: { getVoices: () => [], addEventListener() {}, removeEventListener() {}, cancel() {}, speak() {} },
+    Audio: class { play() { return Promise.resolve(); } pause() {} },
+    URL, Blob, Response, fetch: fetchImpl, caches,
+    Notification: { permission: 'default' },
+    MutationObserver: class { observe() {} disconnect() {} },
+    SpeechSynthesisUtterance: class {} };
+  window.window = window; window.self = window;
+  const ctx = vm.createContext({ ...window, window, document, localStorage: local,
+    sessionStorage: session, navigator: window.navigator, location: window.location,
+    history: window.history, console, URL, Blob, Response, setTimeout, clearTimeout,
+    setInterval: () => 0, fetch: fetchImpl, caches,
+    MutationObserver: window.MutationObserver,
+    SpeechSynthesisUtterance: window.SpeechSynthesisUtterance, Audio: window.Audio,
+    NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 } });
+  scripts.forEach((s, i) => vm.runInContext(s, ctx, { filename: 'script' + i }));
+  const run = code => vm.runInContext(code, ctx);
+  const app = els.app;
+  const dispatch = (type, target) => (app.handlers[type] || []).forEach(fn => fn({ target }));
+  const click = map => dispatch('click', { closest: sel => sel in map ? map[sel] : null });
+  const btn = attrs => { const b = makeEl(); Object.assign(b.attrs, attrs); return b; };
+  return { ctx, run, local, els, app, document, dispatch, click, btn, cacheStore };
+}
+const tick = () => new Promise(r => setTimeout(r, 20));
+
+test('data: tracks, cards, quizzes and offline audio packs are complete', () => {
+  const { run } = loadApp();
+  const tracks = run('TRACKS.map(t=>({id:t.id,lessons:t.lessons.length,cards:t.lessons.reduce((n,l)=>n+l.vocab.length+l.phrases.length,0),quiz:t.lessons.reduce((n,l)=>n+l.quiz.length,0)}))');
+  assert.deepEqual(JSON.parse(JSON.stringify(tracks)), [
+    { id: 'es', lessons: 11, cards: 110, quiz: 55 }]);
+  const sizes = run('AUDIO_SIZES');
+  assert.equal(Object.keys(sizes).length, 110);
+  for (const track of ['es']) {
+    const packs = fs.readdirSync(path.join(root, 'audio')).filter(f => f.startsWith(track + '-'));
+    let count = 0;
+    for (const f of packs) {
+      const pkg = JSON.parse(fs.readFileSync(path.join(root, 'audio', f), 'utf8'));
+      for (const [key, data] of Object.entries(pkg)) {
+        count++;
+        const bytes = Buffer.from(String(data).split(',')[1], 'base64').length;
+        assert.equal(bytes, sizes[key], key);
+        assert.ok(bytes > 1000, key);
+      }
+    }
+    assert.equal(count, 110);
+  }
+});
+
+test('progress survives save and reload', () => {
+  const a = loadApp();
+  a.run('completeLesson("es","es-1",4,5); progress.known["es:es-1-1"]=true; saveProgress();');
+  const b = loadApp({ local: a.local });
+  assert.equal(b.run('progress.lessons["es:es-1"].score'), 4);
+  assert.equal(b.run('progress.known["es:es-1-1"]'), true);
+});
+
+test('valid import merges without losing existing progress', async () => {
+  const seedProgress = { lessons: { 'es:es-1': { score: 5, total: 5 } }, known: { 'es:es-1-1': true },
+    activities: {}, srs: {}, daily: {}, dailyProgress: {}, writing: { es: { attempts: 2, correct: 1 } } };
+  const a = loadApp({ seed: { 'hala-progress-v1': JSON.stringify(seedProgress) }, confirms: [false, true] });
+  const incoming = { app: 'hala-espani-app', version: 3, settings: { uiLang: 'en' },
+    progress: { lessons: { 'es:es-2': { score: 3, total: 5 } }, known: { 'es:es-2-1': true },
+      activities: {}, srs: {}, daily: {}, dailyProgress: {}, writing: { es: { attempts: 9, correct: 7 } } } };
+  const target = { hasAttribute: n => n === 'data-import-progress',
+    files: [{ text: async () => JSON.stringify(incoming) }], value: 'x' };
+  a.dispatch('change', target);
+  await tick();
+  assert.equal(a.run('progress.lessons["es:es-1"].score'), 5);
+  assert.equal(a.run('progress.lessons["es:es-2"].score'), 3);
+  assert.equal(a.run('Object.keys(progress.known).length'), 2);
+  assert.equal(a.run('progress.writing.es.attempts'), 9);
+});
+
+test('invalid import is rejected and progress is unchanged', async () => {
+  const seedProgress = { lessons: { 'es:es-1': { score: 5, total: 5 } }, known: {}, activities: {} };
+  const a = loadApp({ seed: { 'hala-progress-v1': JSON.stringify(seedProgress) } });
+  const bad = { app: 'hala-espani-app', version: 3,
+    progress: { lessons: { 'es:nope': { score: 1, total: 1 } }, known: {} } };
+  a.dispatch('change', { hasAttribute: n => n === 'data-import-progress',
+    files: [{ text: async () => JSON.stringify(bad) }], value: 'x' });
+  await tick();
+  assert.equal(a.run('progress.lessons["es:es-1"].score'), 5);
+  assert.equal(a.run('Object.keys(progress.lessons).length'), 1);
+});
+
+test('SRS grading sets due dates from the 1/3/7/14/30 ladder', () => {
+  const a = loadApp();
+  const dueIn = days => { const d = new Date(); d.setDate(d.getDate() + days);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  a.run('view={name:"extra",track:"es",mode:"srs"}; initExtra("es","srs");');
+  const firstId = a.run('extraState.srsQueue[0].card.id');
+  a.click({ '[data-extra-srs-grade]': a.btn({ 'data-extra-srs-grade': '1' }) });
+  assert.equal(a.run(`progress.srs["es:${firstId}"].due`), dueIn(1));
+  assert.equal(a.run(`progress.srs["es:${firstId}"].box`), 1);
+  a.run(`progress.srs["es:${firstId}"]={box:4,due:"2000-01-01"}; extraState.srsQueue=[{card:{id:"${firstId}"},lesson:{titleAr:"x"}}]; extraState.srsIdx=0;`);
+  a.click({ '[data-extra-srs-grade]': a.btn({ 'data-extra-srs-grade': '1' }) });
+  assert.equal(a.run(`progress.srs["es:${firstId}"].due`), dueIn(30));
+  a.run(`extraState.srsQueue=[{card:{id:"${firstId}"},lesson:{titleAr:"x"}}]; extraState.srsIdx=0;`);
+  a.click({ '[data-extra-srs-grade]': a.btn({ 'data-extra-srs-grade': '0' }) });
+  assert.equal(a.run(`progress.srs["es:${firstId}"].box`), 0);
+  assert.equal(a.run(`progress.srs["es:${firstId}"].due`), dueIn(1));
+});
+
+test('daily challenge items are five unique deterministic cards', () => {
+  const a = loadApp();
+  const ids1 = a.run('dailyItems(trackById("es")).map(x=>x.card.id)');
+  const ids2 = a.run('dailyItems(trackById("es")).map(x=>x.card.id)');
+  assert.equal(ids1.length, 5);
+  assert.equal(new Set(ids1).size, 5);
+  assert.deepEqual([...ids1], [...ids2]);
+});
+
+test('offline audio resolves from packs and caches extracted mp3', async () => {
+  const a = loadApp();
+  const data = await a.run('resolveAudioData("es",1)');
+  assert.match(String(data), /^data:audio/);
+  assert.equal(await a.run('cacheAudio("es",1)'), true);
+  assert.ok([...a.cacheStore.keys()].some(k => k.includes('/audio-cache/es-001.mp3')));
+  assert.match(sw, /audio-cache/);
+  const vIndex = html.match(/hala-app-v\d+/)[0];
+  assert.ok(sw.includes(vIndex), 'sw cache version matches index');
+});
+
+test('language switch persists and swaps content/pronunciation', () => {
+  const a = loadApp();
+  assert.equal(a.run('UI_LANG'), 'ar');
+  a.run('setUILang("en")');
+  assert.equal(a.run('UI_LANG'), 'en');
+  assert.equal(a.document.documentElement.lang, 'en');
+  assert.equal(a.document.documentElement.dir, 'ltr');
+  assert.equal(a.run('TRACKS[0].nameAr'), 'Spanish');
+  assert.equal(a.run('TRACKS[0].lessons[0].vocab[0].pron'), 'oh-lah');
+  
+  const b = loadApp({ local: a.local });
+  assert.equal(b.run('UI_LANG'), 'en');
+  b.run('setUILang("ar")');
+  assert.equal(b.run('TRACKS[0].nameAr'), 'الإسبانية');
+  assert.equal(b.document.documentElement.dir, 'rtl');
+});
+
+test('daily challenge is a retrieval test: wrong counts as attempt, not mastery', () => {
+  const a = loadApp();
+  a.run('view={name:"extra",track:"es",mode:"daily"}; initExtra("es","daily"); render(false);');
+  assert.match(a.app.innerHTML, /data-extra-daily-answer/);
+  assert.doesNotMatch(a.app.innerHTML, /data-extra-daily-check/);
+  const item = a.run('dailyItems(trackById("es"))[0]');
+  const opts = a.run(`dailyOptionsFor(trackById("es"), dailyItems(trackById("es"))[0])`);
+  assert.equal(opts.length, 3);
+  assert.ok(opts.includes(item.card.meaning));
+  const wrongIdx = opts.findIndex(o => o !== item.card.meaning);
+  a.click({ '[data-extra-daily-answer]': a.btn({ 'data-extra-daily-answer': `${item.card.id}:${wrongIdx}` }) });
+  assert.ok(a.run(`progress.dailyProgress[todayKey()+":es"].includes("${item.card.id}")`));
+  assert.equal(a.run(`!!progress.known["es:${item.card.id}"]`), false);
+  assert.equal(a.run(`!!progress.srs["es:${item.card.id}"]`), false);
+  // locked: answering again does not duplicate
+  a.click({ '[data-extra-daily-answer]': a.btn({ 'data-extra-daily-answer': `${item.card.id}:0` }) });
+  assert.equal(a.run(`progress.dailyProgress[todayKey()+":es"].length`), 1);
+  // finish remaining four, then completion requires all five
+  const rest = a.run('dailyItems(trackById("es")).slice(1).map(x=>x.card.id)');
+  for (const id of rest) a.click({ '[data-extra-daily-answer]': a.btn({ 'data-extra-daily-answer': `${id}:0` }) });
+  a.click({ '[data-extra-daily-done]': a.btn({ 'data-extra-daily-done': '1' }) });
+  assert.equal(a.run('progress.daily[todayKey()+":es"]'), true);
+});
+
+test('writing stats are not double-counted and reveal is not a correct recall', () => {
+  const a = loadApp();
+  a.run('view={name:"extra",track:"es",mode:"writing"}; initExtra("es","writing"); render(false);');
+  const target = a.run('extraState.writePool[0].target');
+  a.els['extra-write-input'] = a.btn({}); a.els['extra-write-input'].value = target;
+  // render() recreates input lookup via getElementById stub; set value after
+  a.run('document.getElementById("extra-write-input").value = extraState.writePool[0].target;');
+  a.click({ '[data-extra-write-check]': a.btn({ 'data-extra-write-check': '1' }) });
+  a.run('document.getElementById("extra-write-input").value = extraState.writePool[0].target;');
+  a.click({ '[data-extra-write-check]': a.btn({ 'data-extra-write-check': '1' }) });
+  assert.equal(a.run('progress.writing.es.attempts'), 1);
+  assert.equal(a.run('progress.writing.es.correct'), 1);
+  // next item: reveal first, then check must not count
+  a.click({ '[data-extra-write-next]': a.btn({ 'data-extra-write-next': '1' }) });
+  a.click({ '[data-extra-write-show]': a.btn({ 'data-extra-write-show': '1' }) });
+  a.run('document.getElementById("extra-write-input").value = extraState.writePool[extraState.writeIdx].target;');
+  a.click({ '[data-extra-write-check]': a.btn({ 'data-extra-write-check': '1' }) });
+  assert.equal(a.run('progress.writing.es.attempts'), 1);
+  assert.equal(a.run('progress.writing.es.correct'), 1);
+});
+
+test('render preserves focus by stable key and controls are labelled', () => {
+  const a = loadApp();
+  a.run('view={name:"extra",track:"es",mode:"daily"}; initExtra("es","daily"); render(false);');
+  const key = a.app.innerHTML.match(/data-focus-key="([^"]+)"/)[1];
+  const active = a.btn({ 'data-focus-key': key });
+  a.document.activeElement = active;
+  a.run('render(false)');
+  assert.equal(a.app._focused?.attrs['data-focus-key'], key);
+  a.run('view={name:"extra",track:"es",mode:"srs"}; initExtra("es","srs"); render(false);');
+  assert.match(a.app.innerHTML, /mic-btn[^>]*aria-label=/);
+  a.run('view={name:"home"}; render(false);');
+  assert.match(a.app.innerHTML, /id="reminder-time" aria-label=/);
+  assert.match(a.app.innerHTML, /هلا إسباني/);
+});
+
+test('update notice: shows with button, dismiss hides notice only, no repeat same session/version', () => {
+  const a = loadApp();
+  a.run('showUpdateButton("hala-app-v99")');
+  assert.equal(a.els['update-notice'].hidden, false);
+  assert.equal(a.els['update-app-btn'].hidden, false);
+  assert.equal(a.els['install-app-btn'].hidden, true);
+  assert.match(a.els['update-notice-text'].textContent, /تحديث جديد/);
+  assert.match(a.els['update-notice-text'].textContent, /v99/, 'notice names the new version');
+  // dismiss
+  a.els['update-notice-close'].handlers.click.forEach(fn => fn());
+  assert.equal(a.els['update-notice'].hidden, true);
+  assert.equal(a.els['update-app-btn'].hidden, false);
+  // same version again in same session: notice stays dismissed, button remains
+  a.run('showUpdateButton("hala-app-v99")');
+  assert.equal(a.els['update-notice'].hidden, true);
+  assert.equal(a.els['update-app-btn'].hidden, false);
+  // newer version: notice returns, in English after language switch
+  a.run('setUILang("en"); showUpdateButton("hala-app-v100")');
+  assert.equal(a.els['update-notice'].hidden, false);
+  assert.match(a.els['update-notice-text'].textContent, /update is available/i);
+  assert.equal(a.els['update-notice-now'].textContent, 'Update now');
+  // after update completes / no update: both hide, install returns
+  a.run('hideUpdateButton()');
+  assert.equal(a.els['update-notice'].hidden, true);
+  assert.equal(a.els['update-app-btn'].hidden, true);
+  assert.equal(a.els['install-app-btn'].hidden, false);
+  // update-now triggers the update button
+  let clicked = false;
+  a.els['update-app-btn'].click = () => { clicked = true; };
+  a.els['update-notice-now'].handlers.click.forEach(fn => fn());
+  assert.equal(clicked, true);
+});
+
+test('share link, honest audio notes and update-check caching', () => {
+  assert.doesNotMatch(html, /ahmedshafik5050\.github\.io\/spanish-somali-app/);
+  assert.match(html, /https:\/\/kalamna-app\.pages\.dev\//);
+  // Date.now cache-buster only on the explicit update click (network
+  // bypass, never stored); the periodic check stays a plain sw.js fetch.
+  assert.match(html, /fetch\('\.\/sw\.js', \{ cache: 'no-store' \}\)/);
+  assert.match(sw, /update-check/);
+  const a = loadApp();
+  assert.match(a.run('TRACKS[0].audioNote'), /غير موثقين/);
+  assert.match(a.run('TRACKS[0].audioNote'), /مولّد بالذكاء الاصطناعي/);
+  assert.doesNotMatch(html, /real recordings/i);
+  assert.doesNotMatch(html, /تسجيلات حقيقية|التسجيل الحقيقي/);
+  const sources = fs.readFileSync(path.join(root, 'AUDIO-SOURCES.md'), 'utf8');
+  assert.match(sources, /es-001/);
+  assert.match(sources, /AI-generated/);
+  assert.match(sources, /not recorded/i);
+});
+
+test('boot cannot hang on splash: i18n changed-only, fonts non-blocking, SW cache-first', () => {
+  // Root cause of splash freeze: unconditional nodeValue writes queue
+  // characterData mutations that re-trigger the i18n observer forever.
+  assert.match(html, /if \(v !== n\.nodeValue\) n\.nodeValue = v;/);
+  assert.doesNotMatch(html, /nodes\.forEach\(function \(n\) \{ n\.nodeValue = translateUIText/);
+  // Google Fonts must not be render-blocking.
+  assert.match(html, /rel="stylesheet" media="print" onload="this\.media='all'"/);
+  // SW: cross-origin bypassed, navigation cache-first, update check network.
+  assert.match(sw, /if \(url\.origin !== self\.location\.origin\) return;/);
+  assert.match(sw, /caches\.match\(event\.request, \{ ignoreSearch: true \}\)/);
+  assert.match(sw, /hit \|\| network\.then/);
+  // Background revalidation is registered synchronously.
+  assert.ok(sw.indexOf('event.waitUntil(network);') < sw.indexOf('event.respondWith(\n    caches.match'), 'waitUntil before respondWith');
+  assert.match(sw, /endsWith\('\/sw\.js'\)/);
+  // Boot placeholder + recovery that preserves progress/audio.
+  assert.match(html, /id="boot-placeholder"/);
+  assert.match(html, /boot-recover/);
+  assert.doesNotMatch(html, /caches\.delete\(k\)[^\n]*audio/);
+  // Clean boot and boot with prior progress/settings both render home.
+  const clean = loadApp();
+  assert.match(clean.app.innerHTML, /هلا إسباني|Hala Español/);
+  const prior = loadApp({ seed: {
+    'hala-progress-v1': JSON.stringify({ lessons: { 'es-1': { done: true } }, known: {}, activities: {} }),
+    'hala-settings-v1': JSON.stringify({ uiLang: 'en' }) } });
+  assert.match(prior.app.innerHTML, /Spanish|Hala Español/);
+  assert.equal(prior.run('progress.lessons["es-1"].done'), true);
+});
+
+test('start-lessons section is first in each track, all lessons in order, before topic quiz', () => {
+  const a = loadApp();
+  for (const [id, count, first] of [['es', 11, 'es-1']]) {
+    const out = a.run(`trackHTML(trackById("${id}"))`);
+    const sectionAt = out.indexOf('📚 ابدأ الدروس');
+    const quizAt = out.indexOf('📝 اختبار المواضيع');
+    assert.ok(sectionAt > -1 && quizAt > sectionAt, id + ' section before topic quiz');
+    const ids = [...out.matchAll(/data-open-lesson="([^"]+)"/g)].map(m => m[1]);
+    assert.equal(ids.length, count, id + ' lesson count');
+    assert.equal(ids[0], first, id + ' starts with greetings lesson');
+    assert.deepEqual(ids, [...ids].sort((x, y) => Number(x.split('-')[1]) - Number(y.split('-')[1])));
+    assert.equal(new Set(ids).size, count);
+    // Card matches the topic-quiz card exactly: title, short description,
+    // then one wide btn-main «اختار الدرس»; lessons hidden until pressed.
+    assert.match(out, new RegExp(
+      '<section class="card lessons-card"[^>]*>' +
+      '<h3 style="margin:0;font-size:18px;font-weight:800">📚 ابدأ الدروس</h3>' +
+      '<p style="margin:4px 0 0;font-size:14px;line-height:1\\.9;color:var\\(--dim\\)">[^<]+</p>' +
+      '<button type="button" class="btn-main" data-toggle-lessons="' + id + '"[^>]*' +
+      'aria-expanded="false" aria-controls="lessons-panel-' + id + '"[^>]*' +
+      'style="margin-top:12px;background:var\\(--' + id + '\\)">اختار الدرس</button>' +
+      '<div class="lessons-panel" id="lessons-panel-' + id + '" hidden>' +
+      '<ol class="lesson-list">'));
+    // Pressing the button reveals the same ordered lessons in the card.
+    a.run(`lessonsOpen["${id}"] = true`);
+    const shown = a.run(`trackHTML(trackById("${id}"))`);
+    assert.match(shown, new RegExp('aria-expanded="true"[^>]*>إخفاء الدروس</button>' +
+      '<div class="lessons-panel" id="lessons-panel-' + id + '"><ol class="lesson-list">'));
+    assert.deepEqual([...shown.matchAll(/data-open-lesson="([^"]+)"/g)].map(m => m[1]), ids);
+    a.run(`lessonsOpen["${id}"] = false`);
+    assert.equal([...out.matchAll(/class="lesson-row"/g)].length, count, id + ' lesson rows in one card');
+    const cardStart = out.indexOf('class="card lessons-card"');
+    const cardEnd = out.indexOf('</section>', cardStart);
+    assert.ok(cardStart > -1 && cardEnd > sectionAt && cardEnd < quizAt, id + ' lessons card closes before topic quiz');
+    assert.ok(ids.every(lessonId => {
+      const at = out.indexOf(`data-open-lesson="${lessonId}"`);
+      return at > cardStart && at < cardEnd;
+    }), id + ' every lesson inside the lessons card');
+  }
+  assert.match(html, /\.lesson-btn \{[^}]*background: transparent; border: 0;/s);
+  assert.doesNotMatch(html, /\.lesson-btn \{[^}]*box-shadow: 0 1px 3px/s);
+  assert.match(html, /\.lessons-panel\[hidden\] \{ display: none; \}/);
+  // Real click path: hidden by default, shown on press, hidden again.
+  const b = loadApp();
+  b.run('view = { name: "track", track: "es" }; render(false)');
+  assert.match(b.app.innerHTML, /id="lessons-panel-es" hidden/);
+  b.click({ '[data-toggle-lessons]': b.btn({ 'data-toggle-lessons': 'es' }) });
+  assert.doesNotMatch(b.app.innerHTML, /id="lessons-panel-es" hidden/);
+  assert.match(b.app.innerHTML, /إخفاء الدروس/);
+  assert.match(b.app.innerHTML, /data-open-lesson="es-1"/);
+  b.click({ '[data-toggle-lessons]': b.btn({ 'data-toggle-lessons': 'es' }) });
+  assert.match(b.app.innerHTML, /id="lessons-panel-es" hidden/);
+  // English UI strings for the new section
+  assert.match(html, /"📚 ابدأ الدروس": "📚 Start the lessons"/);
+  assert.match(html, /"اختار الدرس": "Choose a lesson"/);
+  assert.match(html, /"إخفاء الدروس": "Hide lessons"/);
+  assert.match(html, /Choose a lesson from \$1 lessons/);
+  assert.match(html, /Start \$1 lessons/);
+  assert.match(html, /All \$1 lessons in order/);
+});
+
+test('update loop regression: new SW installs fresh shell, never poisoned by old cache', async () => {
+  // Versions in page and worker must agree, or the button shows forever.
+  const pageVer = html.match(/APP_SW_CACHE = '(hala-app-v\d+)'/)[1];
+  const swVer = sw.match(/APP_CACHE = '(hala-app-v\d+)'/)[1];
+  assert.equal(pageVer, swVer);
+  // Install must bypass old cache-first handler + HTTP cache.
+  assert.doesNotMatch(sw, /cache\.add\(/);
+  assert.match(sw, /update-check=' \+ APP_CACHE \+ '-' \+ stamp/);
+  assert.match(sw, /const stamp = Date\.now\(\);/);
+  assert.match(sw, /cache: 'no-store'/);
+  // Update click fetches fresh shell with the bypass marker and writes it
+  // into app-shell caches only (audio/settings/progress untouched).
+  assert.match(html, /index\.html\?update-check=' \+ Date\.now\(\)/);
+  assert.match(html, /k\.indexOf\('hala-app-'\) === 0/);
+  // Cloudflare: shell and worker always revalidate.
+  const headers = fs.readFileSync(path.join(root, '_headers'), 'utf8');
+  assert.match(headers, /\/sw\.js\n {2}Cache-Control: no-cache/);
+  assert.match(headers, /\/index\.html\n {2}Cache-Control: no-cache/);
+  assert.match(headers, /\/manifest\.webmanifest\n {2}Cache-Control: no-cache/);
+
+  // Functional: run sw.js install with a poisoned old cache. The network
+  // serves the fresh shell only to update-check requests; plain requests
+  // get the stale page (what the old cache-first handler returned).
+  const stores = new Map([['hala-app-v18', new Map([
+    ['./index.html', 'OLD-PAGE'], ['./', 'OLD-PAGE']])],
+    ['hala-audio-v1', new Map([['a', 'audio']])]]);
+  const cachesMock = {
+    open: async name => {
+      if (!stores.has(name)) stores.set(name, new Map());
+      const m = stores.get(name);
+      return { put: async (u, r) => m.set(String(u), await r.text()),
+               match: async u => m.get(String(u)),
+               keys: async () => [...m.keys()].map(url => ({ url })),
+               delete: async u => m.delete(String(u)) };
+    },
+    keys: async () => [...stores.keys()],
+    delete: async name => stores.delete(name),
+    match: async () => undefined
+  };
+  const handlers = {};
+  const selfMock = { addEventListener: (t, fn) => { handlers[t] = fn; },
+    skipWaiting: async () => {}, clients: { claim: async () => {} },
+    registration: { scope: 'https://kalamna-app.pages.dev/' },
+    location: { origin: 'https://kalamna-app.pages.dev' } };
+  const fetchMock = async (url, opts) => {
+    const u = String(url);
+    const fresh = u.includes('update-check=') && opts && opts.cache === 'no-store';
+    return { ok: true, text: async () => fresh ? 'FRESH-' + u.split('?')[0] : 'OLD-PAGE',
+             clone() { return this; } };
+  };
+  const ctx = vm.createContext({ self: selfMock, caches: cachesMock, fetch: fetchMock,
+    URL, Response, console, setTimeout });
+  vm.runInContext(sw, ctx);
+  let installDone;
+  handlers.install({ waitUntil: p => { installDone = p; } });
+  await installDone;
+  const newCache = stores.get(swVer);
+  assert.ok(newCache, 'new cache created');
+  assert.equal(newCache.get('./index.html'), 'FRESH-./index.html');
+  assert.equal(newCache.get('./'), 'FRESH-./');
+  // Activate: old app cache removed, audio cache preserved.
+  let activateDone;
+  handlers.activate({ waitUntil: p => { activateDone = p; } });
+  await activateDone;
+  assert.equal(stores.has('hala-app-v18'), false);
+  assert.equal(stores.get('hala-audio-v1').get('a'), 'audio');
+});
+
+test('PWA manifest/icons/persist and dark-mode on-color contrast', () => {
+  const man = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(man.id, './');
+  // Clean-clone truth: PNG icons are not in the repo (UTF-8-only push),
+  // so no manifest/HTML reference may point at a missing PNG.
+  assert.ok(man.icons.length >= 3 && man.icons.every(i => i.src === 'icon.svg'));
+  assert.ok(man.icons.some(i => i.sizes === '192x192' && i.purpose === 'any'));
+  assert.ok(man.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'));
+  assert.doesNotMatch(html, /icon-\d+\.png/);
+  assert.match(html, /rel="apple-touch-icon" sizes="180x180" href="icon\.svg"/);
+  for (const i of man.icons) assert.ok(fs.existsSync(path.join(root, i.src)), i.src + ' exists in repo');
+  for (const ref of [...html.matchAll(/(?:href|src)="(?!https?:|data:|#)([^"]+)"/g)].map(m => m[1])) {
+    assert.ok(fs.existsSync(path.join(root, ref.split('?')[0])), 'referenced asset exists: ' + ref);
+  }
+  assert.match(html, /navigator\.storage\.persist\(\)/);
+  // White text only on light-mode colors; dark mode uses dark text.
+  assert.match(html, /--on-color: #ffffff;/);
+  assert.match(html, /--on-color: #171310;/);
+  assert.doesNotMatch(html, /fg = "#fff"|fg = '#fff'/);
+  assert.match(html, /\.btn-main \{[^}]*color: var\(--on-color\)/s);
+  assert.match(html, /\.listen \.spk \{[^}]*color: var\(--on-color\)/s);
+  assert.match(html, /\.lesson-num \{[^}]*color: var\(--on-color\)/s);
+});
+
+test('SW install is atomic: shell failure rejects, optional failure does not', async () => {
+  async function runInstall(failUrl) {
+    const stores = new Map();
+    const handlers = {};
+    let skipped = false;
+    const selfMock = { addEventListener: (t, fn) => { handlers[t] = fn; },
+      skipWaiting: async () => { skipped = true; }, clients: { claim: async () => {} },
+      registration: { scope: 'https://kalamna-app.pages.dev/' },
+      location: { origin: 'https://kalamna-app.pages.dev' } };
+    const cachesMock = { open: async name => {
+        if (!stores.has(name)) stores.set(name, new Map());
+        const m = stores.get(name);
+        return { put: async (u, r) => m.set(String(u), await r.text()),
+                 keys: async () => [...m.keys()].map(url => ({ url })),
+                 delete: async u => m.delete(String(u)) };
+      }, keys: async () => [...stores.keys()], delete: async n => stores.delete(n),
+      match: async () => undefined };
+    const fetchMock = async url => {
+      const u = String(url);
+      assert.match(u, /update-check=hala-app-v1-\d+/, 'timestamped marker');
+      if (u.startsWith(failUrl)) return { ok: false, status: 500, text: async () => 'err', clone() { return this; } };
+      return { ok: true, text: async () => 'FRESH', clone() { return this; } };
+    };
+    const ctx = vm.createContext({ self: selfMock, caches: cachesMock, fetch: fetchMock, URL, Response, console, setTimeout, Date });
+    vm.runInContext(sw, ctx);
+    let done; handlers.install({ waitUntil: p => { done = p; } });
+    let err = null;
+    try { await done; } catch (e) { err = e; }
+    return { err, skipped, stores };
+  }
+  const shellFail = await runInstall('./index.html?');
+  assert.ok(shellFail.err, 'install rejects when index.html fails');
+  assert.equal(shellFail.skipped, false, 'no skipWaiting on failed install');
+  const rootFail = await runInstall('./?');
+  assert.ok(rootFail.err, 'install rejects when ./ fails');
+  assert.equal(rootFail.skipped, false);
+  const optFail = await runInstall('./icon.svg?');
+  assert.equal(optFail.err, null, 'optional asset failure is tolerated');
+  assert.equal(optFail.skipped, true);
+});
+
+test('update flow: numeric compare, waiting worker offline, stale shell refused', async () => {
+  // Older server version is not an update; newer shows with its number.
+  let swText = "const APP_CACHE = 'hala-app-v0';";
+  const a = loadApp({ fetch: async url => ({ ok: true, text: async () => swText, json: async () => ({}) }) });
+  await a.run('checkForAppUpdate()');
+  assert.equal(a.els['update-app-btn'].hidden, true, 'v9 is not newer than v22');
+  swText = "const APP_CACHE = 'hala-app-v2';";
+  await a.run('checkForAppUpdate()');
+  assert.equal(a.els['update-app-btn'].hidden, false);
+  assert.match(a.els['update-notice-text'].textContent, /v2/);
+  // Waiting worker: button stays even if the check then fails (offline).
+  const b = loadApp({ fetch: async () => { throw new Error('offline'); } });
+  b.run('swRegistration = { waiting: { postMessage() {} } };');
+  await b.run('checkForAppUpdate()');
+  assert.equal(b.els['update-app-btn'].hidden, false, 'waiting worker keeps button offline');
+  // Click with a waiting worker activates it without any network fetch.
+  let posted = null, fetches = 0;
+  const c = loadApp({ fetch: async () => { fetches++; throw new Error('offline'); } });
+  c.run('swRegistration = { waiting: { postMessage: m => { globalThis.__posted = m; } } };');
+  c.els['update-app-btn'].textContent = '🔄 حدّث التطبيق';
+  c.els['update-app-btn'].handlers.click.forEach(fn => fn.call(c.els['update-app-btn']));
+  assert.equal(c.run('globalThis.__posted && globalThis.__posted.type'), 'SKIP_WAITING');
+  assert.equal(fetches, 0, 'no network fetch when a worker is waiting');
+  // Stale (not newer) fresh shell: refused, nothing written, button restored.
+  const d = loadApp();
+  d.els['update-app-btn'].textContent = '🔄 حدّث التطبيق';
+  d.els['update-app-btn'].handlers.click.forEach(fn => fn.call(d.els['update-app-btn']));
+  await tick(); await tick();
+  assert.equal(d.els['update-app-btn'].disabled, false);
+  assert.equal(d.els['update-app-btn'].textContent, '🔄 حدّث التطبيق');
+  assert.equal(d.cacheStore.size, 0, 'stale shell was not written to any cache');
+});
+
+test('history: extra screens restore, unknown mode rejected', () => {
+  const a = loadApp();
+  for (const mode of ['dialogues', 'srs', 'writing', 'daily', 'cert']) {
+    const e = a.run(`parseHistoryEntry({ view: { name: "extra", track: "es", mode: "${mode}" }, depth: 2 })`);
+    assert.equal(e.view.name, 'extra'); assert.equal(e.view.mode, mode); assert.equal(e.depth, 2);
+  }
+  assert.equal(a.run('parseHistoryEntry({ view: { name: "extra", track: "es", mode: "nope" }, depth: 1 })'), null);
+  assert.equal(a.run('parseHistoryEntry({ view: { name: "extra", track: "xx", mode: "srs" }, depth: 1 })'), null);
+});
+
+test('daily choice survives language switch; legacy meaning text migrates', () => {
+  const a = loadApp();
+  a.run('view={name:"extra",track:"es",mode:"daily"}; initExtra("es","daily"); render(false);');
+  const item = a.run('dailyItems(trackById("es"))[0]');
+  const opts = a.run('dailyOptionsFor(trackById("es"), dailyItems(trackById("es"))[0])');
+  const rightIdx = opts.indexOf(item.card.meaning);
+  a.click({ '[data-extra-daily-answer]': a.btn({ 'data-extra-daily-answer': `${item.card.id}:${rightIdx}` }) });
+  assert.equal(a.run(`progress.dailyChoices[todayKey()+":es"]["${item.card.id}"]`), 'correct');
+  a.run('setUILang("en"); view={name:"extra",track:"es",mode:"daily"}; render(false);');
+  assert.match(a.app.innerHTML, /Correct ✅/, 'still correct in English');
+  assert.doesNotMatch(a.app.innerHTML, /Not that one/);
+  // Legacy: stored Arabic meaning text migrates to the stable key.
+  const b = loadApp();
+  const it2 = b.run('dailyItems(trackById("es"))[0]');
+  b.run(`progress.dailyProgress[todayKey()+":es"]=["${it2.card.id}"];
+         progress.dailyChoices[todayKey()+":es"]={"${it2.card.id}": ${JSON.stringify(it2.card.meaning)}};
+         view={name:"extra",track:"es",mode:"daily"}; initExtra("es","daily"); render(false);`);
+  assert.equal(b.run(`progress.dailyChoices[todayKey()+":es"]["${it2.card.id}"]`), 'correct');
+});
+
+test('stored progress/settings are sanitized; knownCount counts true only; score escaped', () => {
+  const bad = {
+    lessons: { 'es:es-1': { score: '<img src=x onerror=alert(1)>', total: 5 }, 'es:es-2': { score: 3, total: 5 } },
+    known: { 'es:es-1-1': true, 'es:es-1-2': 'yes', 'es:es-1-3': 1 },
+    activities: { 'listening:es': { best: '<b>9</b>', total: 10, attempts: 'x' } },
+    srs: { 'es:es-1-1': { box: 'high', due: '2026-01-01' }, 'es:es-1-2': { box: 3, due: '2026-01-01' } },
+    daily: { '2026-01-01:es': true, '2026-01-02:es': 'yes' },
+    dailyProgress: 'nope', dailyChoices: [1, 2],
+    writing: { es: { attempts: 'many', correct: 99 }, so: 'nope' }
+  };
+  const a = loadApp({ seed: { 'hala-progress-v1': JSON.stringify(bad),
+    'hala-settings-v1': JSON.stringify({ uiLang: 'fr', reminderEnabled: 'yes', reminderTime: '<script>' }) } });
+  assert.equal(a.run('progress.lessons["es:es-1"].score'), null);
+  assert.equal(a.run('progress.lessons["es:es-2"].score'), 3, 'valid progress kept');
+  assert.equal(a.run('knownCount("es")'), 1);
+  assert.equal(a.run('progress.srs["es:es-1-1"]'), undefined, 'non-numeric srs box dropped');
+  assert.equal(a.run('progress.srs["es:es-1-2"].box'), 3);
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(progress.dailyProgress)')), {});
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(progress.dailyChoices)')), {});
+  assert.equal(a.run('progress.writing.es.attempts'), 0);
+  assert.equal(a.run('progress.writing.so'), undefined);
+  assert.equal(a.run('progress.activities["listening:es"].best'), null);
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(loadSettings())')), {});
+  const b = loadApp({ seed: { 'hala-settings-v1': '"just a string"' } });
+  assert.deepEqual(JSON.parse(b.run('JSON.stringify(loadSettings())')), {});
+  // Even unsanitized in-memory values are escaped at insertion.
+  a.run('progress.lessons["es:es-1"]={score:"<img src=x>",total:"<b>5</b>"}; lessonsOpen.es=true;');
+  const out = a.run('trackHTML(trackById("es"))');
+  assert.doesNotMatch(out, /<img src=x>/);
+  assert.match(out, /&lt;img src=x&gt;/);
+});
+
+test('reset track clears lessons, known, SRS, daily/streak, writing and activities', () => {
+  const a = loadApp();
+  a.run(`progress.lessons={"es:es-1":{score:5,total:5}};
+    progress.known={"es:es-1-1":true};
+    progress.srs={"es:es-1-1":{box:2,due:"2026-01-01"}};
+    progress.daily={"2026-01-01:es":true};
+    progress.dailyProgress={"2026-01-01:es":["es-1-1"]};
+    progress.dailyChoices={"2026-01-01:es":{"es-1-1":"correct"}};
+    progress.writing={es:{attempts:3,correct:2}};
+    progress.activities={"listening:es":{best:9,total:10,attempts:1}};
+    view={name:"track",track:"es"}; render(false);`);
+  a.click({ '[data-reset-yes]': a.btn({ 'data-reset-yes': '1' }) });
+  const left = JSON.parse(a.run('JSON.stringify(progress)'));
+  assert.deepEqual(Object.keys(left.lessons), []);
+  assert.deepEqual(Object.keys(left.known), []);
+  assert.deepEqual(Object.keys(left.srs), []);
+  assert.deepEqual(Object.keys(left.daily), []);
+  assert.deepEqual(Object.keys(left.dailyProgress), []);
+  assert.deepEqual(Object.keys(left.dailyChoices), []);
+  assert.deepEqual(Object.keys(left.writing), []);
+  assert.deepEqual(Object.keys(left.activities), []);
+});
+
+test('SRS batch end shows remaining due count and next-batch button', () => {
+  const a = loadApp();
+  a.run('view={name:"extra",track:"es",mode:"srs"}; initExtra("es","srs");');
+  // Grade the whole first batch of 20 into the future.
+  a.run(`extraState.srsQueue.forEach(x=>{progress.srs["es:"+x.card.id]={box:1,due:"2999-01-01"};});
+         extraState.srsIdx=extraState.srsQueue.length; extraState.srsDone=20; render(false);`);
+  assert.match(a.app.innerHTML, /لسه عندك 90 بطاقة مستحقة/);
+  assert.match(a.app.innerHTML, /كمّل الدفعة اللي بعدها/);
+  assert.doesNotMatch(a.app.innerHTML, /خلصت مراجعة النهاردة/);
+});
+
+test('certificate wording only on full completion', () => {
+  const a = loadApp();
+  assert.match(a.run('certText(trackById("es"))'), /ملخص إنجاز/);
+  assert.doesNotMatch(a.run('certText(trackById("es"))'), /شهادة إتمام/);
+  a.run('TRACKS[0].lessons.forEach(l=>{progress.lessons["es:"+l.id]={score:5,total:5};});');
+  assert.match(a.run('certText(trackById("es"))'), /شهادة إتمام دورة/);
+  a.run('setUILang("en")');
+  assert.match(a.run('certText(trackById("es"))'), /completion certificate/);
+  assert.match(html, /certComplete \? "Course completion certificate" : "Achievement summary"/);
+});
+
+test('grammar options are shuffled with recomputed answer position', () => {
+  const a = loadApp();
+  const positions = new Set();
+  for (let trial = 0; trial < 40; trial++) {
+    a.run('view={name:"extra",track:"es",mode:"dialogues"}; initExtra("es","dialogues");');
+    const q = a.run('EXTRA.es.grammarQuiz[0]');
+    const order = a.run('grammarOrderFor("es",0)');
+    assert.deepEqual([...order].sort(), [0, 1, 2].slice(0, q.options.length).sort());
+    positions.add(order.indexOf(q.answer));
+  }
+  assert.ok(positions.size > 1, 'answer position varies: ' + [...positions]);
+  // Clicking the shuffled correct position scores.
+  a.run('view={name:"extra",track:"es",mode:"dialogues"}; initExtra("es","dialogues"); render(false);');
+  const pos = a.run('grammarOrderFor("es",0).indexOf(EXTRA.es.grammarQuiz[0].answer)');
+  a.click({ '[data-extra-grammar-answer]': a.btn({ 'data-extra-grammar-answer': String(pos) }) });
+  assert.equal(a.run('extraState.grammarScore'), 1);
+});
+
+test('listening result records activity exactly once', () => {
+  const a = loadApp();
+  a.run('view={name:"listening",track:"es"}; initListening("es"); listening.idx=listening.questions.length; listening.score=7; render(false); render(false);');
+  assert.equal(a.run('progress.activities["listening:es"].attempts'), 1);
+  assert.equal(a.run('progress.activities["listening:es"].best'), 7);
+});
+
+test('sentence exercises keep Spanish accents; writing Enter and empty check', () => {
+  assert.match(html, /normalizeSpeech\(eq3\.shuffled\[pos\]\.w, exercises\.track\)/);
+  assert.match(html, /normalizeSpeech\(w, track\.id\) !== normalizeSpeech\(answer, track\.id\)/);
+  const a = loadApp();
+  assert.notEqual(a.run('normalizeSpeech("sí","es")'), a.run('normalizeSpeech("si","es")'));
+  a.run('view={name:"extra",track:"es",mode:"writing"}; initExtra("es","writing"); render(false);');
+  // Empty check: no attempt, item not locked.
+  a.run('document.getElementById("extra-write-input").value = "   ";');
+  a.click({ '[data-extra-write-check]': a.btn({ 'data-extra-write-check': '1' }) });
+  assert.equal(a.run('(progress.writing.es||{}).attempts || 0'), 0);
+  assert.match(a.app.innerHTML, /الفاضي مش بيتحسب/);
+  // Enter in the input = check.
+  a.run('document.getElementById("extra-write-input").value = extraState.writePool[0].target;');
+  const keyHandlers = a.app.handlers.keydown || [];
+  assert.ok(keyHandlers.length >= 1, 'keydown handler registered');
+  keyHandlers.forEach(fn => fn({ key: 'Enter', target: { id: 'extra-write-input' }, preventDefault() {} }));
+  assert.equal(a.run('progress.writing.es.attempts'), 1);
+  assert.equal(a.run('progress.writing.es.correct'), 1);
+});
+
+test('findVoiceFor matches primary subtag only (sot-ZA is not Spanish)', () => {
+  const a = loadApp();
+  a.run('window.speechSynthesis.getVoices = () => [{lang:"sot-ZA"},{lang:"es_ES"}];');
+  assert.equal(a.run('findVoiceFor("es").lang'), 'es_ES');
+  a.run('window.speechSynthesis.getVoices = () => [{lang:"sot-ZA"}];');
+  assert.equal(a.run('findVoiceFor("es")'), undefined);
+});
+
+test('respellSpanish keeps j/g(e,i) and breaks reunión diphthong', () => {
+  const a = loadApp();
+  for (const [word, expected] of [['hijo','ee-hoh'],['trabajo','trah-bah-hoh'],['viaje','byah-heh'],
+                                  ['rojo','roh-hoh'],['tarjeta','tahr-heh-tah'],['gente','hehn-teh'],
+                                  ['reunión','reh-oo-nyohn'],['hola','oh-lah']]) {
+    assert.equal(a.run(`respellSpanish(${JSON.stringify(word)})`), expected, word);
+  }
+});
+
+test('English leaks fixed; generated badge; audio counter range; share restore', () => {
+  const a = loadApp();
+  a.run('setUILang("en"); view={name:"home"}; render(false);');
+  assert.match(a.app.innerHTML, /Daily reminder is off/);
+  assert.doesNotMatch(a.app.innerHTML, /التذكير اليومي مش مفعّل/);
+  a.run('view={name:"listening",track:"es"}; initListening("es"); listening.chosen=0; render(false);');
+  assert.match(a.app.innerHTML, /The word was/);
+  assert.doesNotMatch(a.app.innerHTML, /الكلمة كانت/);
+  a.run('view={name:"extra",track:"es",mode:"dialogues"}; initExtra("es","dialogues"); extraState.roleChoice=0; render(false);');
+  assert.match(a.app.innerHTML, /Approximate pronunciation:/);
+  assert.doesNotMatch(a.app.innerHTML, /· النطق التقريبي:/);
+  assert.match(a.app.innerHTML, /Browser-generated voice/, 'generated dialogue badge in English');
+  const b = loadApp();
+  b.run('view={name:"extra",track:"es",mode:"dialogues"}; initExtra("es","dialogues"); render(false);');
+  assert.match(b.app.innerHTML, /صوت متصفح مولّد/, 'generated dialogue badge in Arabic');
+  assert.match(html, /num >= 1 && num <= 110/);
+  assert.match(html, /من 110 صوتًا/);
+  assert.match(html, /shareBtn\.textContent = UI_LANG === "en" \? "🔗 Share link" : "🔗 مشاركة الرابط";/);
+  assert.match(html, /btn\.textContent = enUI \? 'Updating…' : 'جاري التحديث…';/);
+  assert.match(html, /enHelp[\s\S]{0,200}To install: tap the Chrome menu/);
+});
+
+
+test('P0: failed Spanish recording errors with retry, never generated fallback', () => {
+  const startPlay = html.slice(html.indexOf('function startPlay'), html.indexOf('/* ================= shared bits'));
+  assert.doesNotMatch(startPlay.slice(startPlay.indexOf('var retry')), /speakText/);
+  assert.match(startPlay, /notifyAudioError\(retry\)/);
+  assert.match(html, /audio\.recordingError/);
+  assert.match(html, /audio\.retry/);
+});
+
+test('mic privacy: disclosure, explicit consent, on-device preference, no storage', () => {
+  const a = loadApp({ confirms: [false] });
+  a.run('startPronunciation("es","Hola")');
+  assert.equal(a.run('loadSettings().micConsent'), false);
+  assert.match(html, /mic\.privacy/);
+  assert.match(html, /processLocally = true/);
+  assert.match(html, /does not store your recordings/);
+  assert.doesNotMatch(html, /MediaRecorder/);
+});
+
+test('storage fallback warns immediately, distinguishes session, offers export', () => {
+  const failingLocal = { getItem: () => null, setItem: () => { throw new Error('quota'); }, removeItem() {} };
+  const a = loadApp({ local: failingLocal });
+  a.run('progress.known["es:es-1-1"]=true; saveProgress();');
+  assert.equal(a.run('progressStorageMode'), 'session');
+  assert.match(html, /storage\.sessionWarning/);
+  assert.match(html, /storage\.exportNow/);
+  a.run('view={name:"home"}; render(false);');
+  assert.match(a.app.innerHTML, /progress-storage-status/);
+  assert.match(a.app.innerHTML, /مؤقت لجلسة المتصفح فقط/);
+});
+
+test('el agua, pronunciation consistency and audio provenance', () => {
+  assert.match(html, /agua مؤنثة، لكنها تأخذ el في المفرد لأنها تبدأ بـa مشددة \(el agua\)/);
+  assert.match(html, /el agua fría/);
+  assert.match(html, /las aguas/);
+  assert.match(html, /agua is feminine, but it takes el in the singular/);
+  assert.match(html, /English guide uses seseo/);
+  assert.match(html, /recordings’ dialect is not documented/);
+  assert.match(html, /pron\.approx/);
+  assert.doesNotMatch(html, /somali|Somali|صومال/i);
+  const doc = fs.readFileSync(path.join(root, 'AUDIO-SOURCES.md'), 'utf8');
+  assert.equal((doc.match(/^\| es-\d{3} \|/gm) || []).length, 110);
+  assert.match(doc, /AI-generated/);
+});
+
+test('merge semantics keep stats; daily is retrieval not listening; lang/dir; headers; stable keys', () => {
+  const a = loadApp();
+  const merged = JSON.parse(a.run(`JSON.stringify(mergeProgress(
+    {lessons:{"es:es-1":{score:3,total:5,done:true}},known:{},activities:{"listening:es":{best:8,last:8,total:10,attempts:2,updatedAt:"2026-01-01"}},
+     srs:{"es:es-1-1":{box:2,due:"2026-01-02"}},daily:{},dailyProgress:{"2026-01-01:es":["es-1-1"]},
+     dailyChoices:{"2026-01-01:es":{"es-1-1":"wrong:es-1-2"}},writing:{es:{attempts:9,correct:2}},updatedAt:"2026-01-01"},
+    {lessons:{"es:es-1":{score:5,total:5}},known:{},activities:{"listening:es":{best:6,last:6,total:10,attempts:7,updatedAt:"2026-01-02"}},
+     srs:{"es:es-1-1":{box:2,due:"2026-01-05"}},daily:{},dailyProgress:{"2026-01-01:es":["es-1-2"]},
+     dailyChoices:{"2026-01-01:es":{"es-1-1":"correct"}},writing:{es:{attempts:4,correct:4}},updatedAt:"2026-01-02"}))`));
+  assert.equal(merged.lessons['es:es-1'].score, 5);
+  assert.equal(merged.lessons['es:es-1'].done, true);
+  assert.equal(merged.activities['listening:es'].best, 8);
+  assert.equal(merged.activities['listening:es'].attempts, 7);
+  assert.equal(merged.activities['listening:es'].last, 6);
+  assert.equal(merged.writing.es.attempts, 9);
+  assert.equal(merged.writing.es.correct, 4);
+  assert.equal(merged.srs['es:es-1-1'].due, '2026-01-05');
+  assert.deepEqual(merged.dailyProgress['2026-01-01:es'], ['es-1-1', 'es-1-2']);
+  assert.equal(merged.dailyChoices['2026-01-01:es']['es-1-1'], 'correct');
+  assert.match(html, /مش اختبار استماع/);
+  assert.match(html, /not a listening test/);
+  assert.match(html, /class="tgt" lang=/);
+  assert.match(html, /setAttribute\("lang", view\.track\)/);
+  const headers = fs.readFileSync(path.join(root, '_headers'), 'utf8');
+  assert.match(headers, /Content-Security-Policy:/);
+  assert.match(headers, /Permissions-Policy: microphone=\(self\)/);
+  assert.match(headers, /X-Content-Type-Options: nosniff/);
+  for (const k of ['home.settingsTitle', 'home.export', 'lessons.title', 'lessons.choose', 'storage.session'])
+    assert.ok(html.includes('"' + k + '"'), k);
+});
