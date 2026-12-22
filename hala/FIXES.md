@@ -142,3 +142,21 @@ Ahmed instructed: accept راشد's notes and implement them. No P0 was found.
 - Tests 46/46. Open gates unchanged: audio redistribution rights, native
   Castilian teacher review, Ahmed device test (skills mic/exam). Step 4
   (vocabulary expansion to A1) pending.
+
+## v11 — vocabulary expansion to full A1 (2026-12-22, Ahmed step 4 of 4)
+- 12 new vocabulary lessons es-30–es-41 (+120 cards → 41 lessons/410
+  cards, 205 quiz questions): colours & shapes, body & health, clothes,
+  home & furniture, food & drink, animals & nature, school & office,
+  professions, transport & city places, feelings & personality, time &
+  frequency adverbs, question words/connectors/order. Each lesson: 8
+  vocab + 2 phrases, Arabic + English, pronunciation guide, 5 quiz
+  questions. Audited against existing 290 cards — no duplicate headwords.
+- Audio es-291–es-410 generated 2026-12-22 with Google Translate TTS
+  (gTTS, lang="es"), packs audio/es-30.json–es-41.json for offline use,
+  labelled AI-generated in app + AUDIO-SOURCES.md; redistribution terms
+  still not proven (open launch gate).
+- Cumulative exam/daily/SRS draw from allCards(), so new cards join the
+  pools automatically; existing progress keys untouched.
+- Tests updated for new totals + v11 content test. Open gates unchanged:
+  audio redistribution rights, native Castilian teacher review, Ahmed
+  device test.

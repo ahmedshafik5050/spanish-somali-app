@@ -2,7 +2,7 @@
 
 Scope: only entries with a local source record are stated as fact.
 “Not recorded / unverified” marks a real gap — nothing here invents a
-speaker, licence, or dialect. Last audited: 2026-12-22 (v8).
+speaker, licence, or dialect. Last audited: 2026-12-22 (v11).
 Dialogue full-readings and verb-conjugation example sentences (v8) are
 browser speech synthesis (es-ES voice preferred), labelled as generated
 in the app, and are not recordings; no new clips were added in v8.
@@ -28,7 +28,7 @@ No speaker, source URL, or licence record exists locally (encoder tag
 only). Any Lingua Libre attribution for these is currently unverified, and
 redistribution rights are **unproven** for this group.
 
-### es-111–es-290 (lessons es-12–es-29) — AI-generated, documented
+### es-111–es-410 (lessons es-12–es-41) — AI-generated, documented
 Generated 2026-12-22 with Google Translate TTS via gTTS (lang="es", Spanish
 voice), at Ahmed's request to complete A1 content. Machine-generated speech,
 not native-speaker recordings; labelled as such in the app audio note.
@@ -68,7 +68,7 @@ files were added, so the per-clip index below is unchanged.
 2. Listening check for Spanish c/z dialect, documented per lesson.
 
 
-## Per-clip index (290 clips)
+## Per-clip index (410 clips)
 
 | Audio | Lesson | Text | Source status |
 |---|---|---|---|
@@ -362,3 +362,123 @@ files were added, so the per-clip index below is unchanged.
 | es-288 | es-29 | ¿Has viajado a España? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-289 | es-29 | Soy de Egipto, tengo treinta años y vivo en Alejandría | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-290 | es-29 | Trabajo en una oficina y tengo dos hermanos | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-291 | es-30 | amarillo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-292 | es-30 | negro | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-293 | es-30 | blanco | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-294 | es-30 | gris | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-295 | es-30 | marrón | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-296 | es-30 | rosa | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-297 | es-30 | el círculo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-298 | es-30 | el cuadrado | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-299 | es-30 | Mi color favorito es el azul. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-300 | es-30 | La casa es blanca y grande. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-301 | es-31 | la cabeza | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-302 | es-31 | el ojo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-303 | es-31 | la mano | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-304 | es-31 | el pie | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-305 | es-31 | la pierna | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-306 | es-31 | el brazo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-307 | es-31 | la espalda | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-308 | es-31 | el diente | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-309 | es-31 | Me duele la cabeza. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-310 | es-31 | Tengo fiebre y estoy cansado. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-311 | es-32 | la chaqueta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-312 | es-32 | el abrigo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-313 | es-32 | la falda | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-314 | es-32 | la camiseta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-315 | es-32 | el jersey | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-316 | es-32 | los calcetines | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-317 | es-32 | el sombrero | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-318 | es-32 | las gafas | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-319 | es-32 | ¿De qué color es la chaqueta? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-320 | es-32 | Llevo una camiseta blanca. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-321 | es-33 | el baño | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-322 | es-33 | la habitación | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-323 | es-33 | el sofá | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-324 | es-33 | la lámpara | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-325 | es-33 | el espejo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-326 | es-33 | la llave | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-327 | es-33 | el jardín | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-328 | es-33 | la escalera | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-329 | es-33 | Mi habitación es pequeña pero bonita. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-330 | es-33 | Las llaves están en la mesa. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-331 | es-34 | la naranja | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-332 | es-34 | el plátano | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-333 | es-34 | la patata | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-334 | es-34 | el tomate | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-335 | es-34 | la carne | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-336 | es-34 | la sopa | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-337 | es-34 | el zumo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-338 | es-34 | el postre | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-339 | es-34 | Para desayunar tomo café y pan. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-340 | es-34 | ¿Quieres un zumo de naranja? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-341 | es-35 | el caballo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-342 | es-35 | la vaca | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-343 | es-35 | el pez | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-344 | es-35 | la flor | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-345 | es-35 | el río | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-346 | es-35 | la montaña | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-347 | es-35 | la playa | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-348 | es-35 | el bosque | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-349 | es-35 | Hay flores en el jardín. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-350 | es-35 | Me gusta pasear por la playa. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-351 | es-36 | el cuaderno | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-352 | es-36 | el bolígrafo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-353 | es-36 | la mochila | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-354 | es-36 | el ordenador | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-355 | es-36 | el diccionario | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-356 | es-36 | la clase | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-357 | es-36 | el examen | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-358 | es-36 | la pregunta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-359 | es-36 | ¿Puedes repetir la pregunta, por favor? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-360 | es-36 | Tengo un examen mañana. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-361 | es-37 | el enfermero / la enfermera | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-362 | es-37 | el cocinero / la cocinera | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-363 | es-37 | el conductor / la conductora | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-364 | es-37 | el vendedor / la vendedora | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-365 | es-37 | el ingeniero / la ingeniera | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-366 | es-37 | el agricultor / la agricultora | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-367 | es-37 | el policía / la policía | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-368 | es-37 | el cantante / la cantante | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-369 | es-37 | Mi hermana es enfermera. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-370 | es-37 | El conductor es muy simpático. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-371 | es-38 | la bicicleta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-372 | es-38 | el barco | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-373 | es-38 | la moto | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-374 | es-38 | el puente | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-375 | es-38 | la plaza | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-376 | es-38 | el parque | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-377 | es-38 | el museo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-378 | es-38 | la biblioteca | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-379 | es-38 | Voy en bicicleta al parque. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-380 | es-38 | El museo está cerca de la plaza. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-381 | es-39 | contento / contenta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-382 | es-39 | cansado / cansada | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-383 | es-39 | triste | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-384 | es-39 | enfadado / enfadada | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-385 | es-39 | tranquilo / tranquila | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-386 | es-39 | nervioso / nerviosa | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-387 | es-39 | amable | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-388 | es-39 | inteligente | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-389 | es-39 | Hoy estoy un poco cansado. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-390 | es-39 | Mi amigo es amable e inteligente. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-391 | es-40 | ayer | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-392 | es-40 | ahora | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-393 | es-40 | luego | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-394 | es-40 | después | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-395 | es-40 | a veces | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-396 | es-40 | a menudo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-397 | es-40 | nunca | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-398 | es-40 | pronto | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-399 | es-40 | A veces leo por la noche. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-400 | es-40 | Ahora no puedo, luego te llamo. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-401 | es-41 | ¿Qué? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-402 | es-41 | ¿Quién? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-403 | es-41 | ¿Cuándo? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-404 | es-41 | ¿Por qué? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-405 | es-41 | ¿Cómo? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-406 | es-41 | ¿Cuánto? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-407 | es-41 | primero | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-408 | es-41 | segundo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-409 | es-41 | ¿Por qué estudias español? | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-410 | es-41 | Primero desayuno y después trabajo. | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
