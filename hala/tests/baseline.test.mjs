@@ -519,7 +519,7 @@ test('SW install is atomic: shell failure rejects, optional failure does not', a
       match: async () => undefined };
     const fetchMock = async url => {
       const u = String(url);
-      assert.match(u, /update-check=hala-app-v5-\d+/, 'timestamped marker');
+      assert.match(u, /update-check=hala-app-v6-\d+/, 'timestamped marker');
       if (u.startsWith(failUrl)) return { ok: false, status: 500, text: async () => 'err', clone() { return this; } };
       return { ok: true, text: async () => 'FRESH', clone() { return this; } };
     };
@@ -547,10 +547,10 @@ test('update flow: numeric compare, waiting worker offline, stale shell refused'
   const a = loadApp({ fetch: async url => ({ ok: true, text: async () => swText, json: async () => ({}) }) });
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, true, 'v9 is not newer than v22');
-  swText = "const APP_CACHE = 'hala-app-v6';";
+  swText = "const APP_CACHE = 'hala-app-v7';";
   await a.run('checkForAppUpdate()');
   assert.equal(a.els['update-app-btn'].hidden, false);
-  assert.match(a.els['update-notice-text'].textContent, /v6/);
+  assert.match(a.els['update-notice-text'].textContent, /v7/);
   // Waiting worker: button stays even if the check then fails (offline).
   const b = loadApp({ fetch: async () => { throw new Error('offline'); } });
   b.run('swRegistration = { waiting: { postMessage() {} } };');
@@ -911,7 +911,7 @@ test('review P2: mic consent withdraw, home lang/dir, reduced motion, APP_URL, v
   const pageVer = html.match(/APP_SW_CACHE = '(hala-app-v\d+)'/)[1];
   const swVer = sw.match(/APP_CACHE = '(hala-app-v\d+)'/)[1];
   assert.equal(pageVer, swVer);
-  assert.equal(pageVer, 'hala-app-v5');
+  assert.equal(pageVer, 'hala-app-v6');
 });
 
 test('A1 expansion: 12 new lessons, grammar/dialogues/situations, gTTS audio packs', () => {
@@ -955,4 +955,53 @@ test('v5 Rashid fixes: 6 new units, phone/zapatos/grammar fixes, A1 performance 
   a.run('view={name:"extra",track:"es",mode:"a1check"}; initExtra("es","a1check"); render(false);');
   assert.match(a.app.innerHTML, /فحص A1 النهائي/);
   assert.match(a.app.innerHTML, /Fecha de nacimiento/);
+});
+
+test('v6 Rashid final fixes: numbers drill, free-speech A1, voice preference, labels', () => {
+  const a = loadApp();
+  // numbers formation + drill
+  assert.match(html, /veintiuno/);
+  assert.match(html, /cuarenta y cinco/);
+  assert.match(html, /data-num-new/);
+  assert.equal(a.run('spanishNumber(0)'), 'cero');
+  assert.equal(a.run('spanishNumber(9)'), 'nueve');
+  assert.equal(a.run('spanishNumber(16)'), 'dieciséis');
+  assert.equal(a.run('spanishNumber(22)'), 'veintidós');
+  assert.equal(a.run('spanishNumber(31)'), 'treinta y uno');
+  assert.equal(a.run('spanishNumber(45)'), 'cuarenta y cinco');
+  assert.equal(a.run('spanishNumber(99)'), 'noventa y nueve');
+  assert.equal(a.run('spanishNumber(100)'), 'cien');
+  // free-speech A1 check, no fixed sentence
+  assert.match(html, /data-a1-speak/);
+  assert.match(html, /startFreeSpeech/);
+  assert.doesNotMatch(html, /data-pronounce-text="Hola, me llamo"/);
+  assert.match(html, /¿De dónde eres\?/);
+  assert.match(html, /¿Con quién vives\?/);
+  // listening label honesty
+  assert.match(html, /استمع إلى قراءة جديدة مولّدة من المتصفح/);
+  assert.doesNotMatch(html, /اسمع التسجيل الجديد/);
+  // voice preference es-ES over es-MX
+  a.run('window.speechSynthesis.getVoices = () => [{lang:"es-MX"},{lang:"es-ES"}];');
+  assert.equal(a.run('findVoiceFor("es").lang'), 'es-ES');
+  a.run('window.speechSynthesis.getVoices = () => [{lang:"es-MX"}];');
+  assert.equal(a.run('findVoiceFor("es").lang'), 'es-MX');
+  // P2 text fixes
+  assert.match(html, /Mi número es: seis, uno/);
+  assert.doesNotMatch(html, /Mi número es el seis/);
+  assert.match(html, /Mi fecha de nacimiento es el cinco de mayo/);
+  assert.doesNotMatch(html, /Nací el cinco/);
+  assert.match(html, /الماضي المركب القريب \(pretérito perfecto\)/);
+  assert.doesNotMatch(html, /الماضي التام/);
+  assert.match(html, /personas مؤنثة نحويًا/);
+  // docs
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  assert.match(readme, /29 درسًا و290 بطاقة/);
+  const audioDoc = fs.readFileSync(path.join(root, 'AUDIO-SOURCES.md'), 'utf8');
+  assert.match(audioDoc, /Per-clip index \(290 clips\)/);
+  assert.match(audioDoc, /redistribution terms are not proven/);
+  assert.match(audioDoc, /Last audited: 2026-12-22/);
+  // a1check renders free-speech button
+  a.run('view={name:"extra",track:"es",mode:"a1check"}; initExtra("es","a1check"); render(false);');
+  assert.match(a.app.innerHTML, /data-a1-speak/);
+  assert.match(a.app.innerHTML, /a1-transcript/);
 });

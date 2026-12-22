@@ -2,7 +2,7 @@
 
 Scope: only entries with a local source record are stated as fact.
 “Not recorded / unverified” marks a real gap — nothing here invents a
-speaker, licence, or dialect. Last audited: 2026-12-16.
+speaker, licence, or dialect. Last audited: 2026-12-22 (v6).
 Dialogue full-readings are browser speech synthesis, labelled as such in
 the app, and are not recordings.
 
@@ -18,19 +18,25 @@ the app, and are not recordings.
 
 ### es-001–es-050 (lessons es-1–es-5) — AI-generated (embedded metadata)
 Each file carries an ID3 comment “AI Generated” (encoder Lavf62.12.102).
-Generator and its terms are **not recorded** locally. These must not be
+Generator and its terms are **not recorded** locally; redistribution rights
+are therefore **unproven** for this group. These must not be
 described as native-speaker Lingua Libre recordings.
 
 ### es-051–es-110 (lessons es-6–es-11) — source not recorded
 No speaker, source URL, or licence record exists locally (encoder tag
-only). Any Lingua Libre attribution for these is currently unverified.
+only). Any Lingua Libre attribution for these is currently unverified, and
+redistribution rights are **unproven** for this group.
 
 ### es-111–es-290 (lessons es-12–es-29) — AI-generated, documented
 Generated 2026-12-22 with Google Translate TTS via gTTS (lang="es", Spanish
 voice), at Ahmed's request to complete A1 content. Machine-generated speech,
 not native-speaker recordings; labelled as such in the app audio note.
-Generator: gTTS (Google Translate text-to-speech). Terms: Google Translate
-TTS output terms apply; no native-speaker claim is made.
+Generator: gTTS (Google Translate text-to-speech). Rights status:
+**redistribution terms are not proven** — naming the generator does not by
+itself establish a right to redistribute the generated files, and no licence
+is claimed here. No native-speaker claim is made. Two clips were regenerated
+with the same gTTS method on 2026-12-22 (v6) after text fixes: es-237
+(«Mi fecha de nacimiento es…») and es-250 («Mi número es: seis, uno…»).
 
 ### Spanish dialect — model decision (v5, راشد review)
 The app's model variety is **Castilian (Spain) Spanish**: vosotros is
@@ -46,7 +52,7 @@ Honest labelling stays until source records/listening checks resolve it.
 2. Listening check for Spanish c/z dialect, documented per lesson.
 
 
-## Per-clip index (230 clips)
+## Per-clip index (290 clips)
 
 | Audio | Lesson | Text | Source status |
 |---|---|---|---|
@@ -286,7 +292,7 @@ Honest labelling stays until source records/listening checks resolve it.
 | es-234 | es-24 | Soy estudiante | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-235 | es-24 | Mi dirección es la calle Mayor, número diez | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-236 | es-24 | Mi correo electrónico es ahmed@ejemplo.es | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
-| es-237 | es-24 | Nací el cinco de mayo de mil novecientos ochenta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-237 | es-24 | Mi fecha de nacimiento es el cinco de mayo de mil novecientos ochenta | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-238 | es-24 | Estoy casado / casada; estoy soltero / soltera | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-239 | es-24 | Rellene este formulario, por favor: nombre y apellidos | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-240 | es-24 | Trabajo en una oficina | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
@@ -299,7 +305,7 @@ Honest labelling stays until source records/listening checks resolve it.
 | es-247 | es-25 | Son las tres y cuarto / y media | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-248 | es-25 | Son las tres menos cuarto | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-249 | es-25 | Mi cumpleaños es el cinco de mayo | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
-| es-250 | es-25 | Mi número es el seis, uno, dos, tres, cuatro, cinco, seis, siete, ocho | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
+| es-250 | es-25 | Mi número es: seis, uno, dos, tres, cuatro, cinco, seis, siete, ocho | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-251 | es-26 | Hace frío | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-252 | es-26 | Hace calor | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |
 | es-253 | es-26 | Hace sol | AI-generated 2026-12-22, Google Translate TTS (gTTS, es) — documented |

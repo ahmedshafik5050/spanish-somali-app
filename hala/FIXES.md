@@ -63,3 +63,11 @@ Ahmed instructed: accept راشد's notes and implement them. No P0 was found.
 - P2: zapatos plural translation; أدوات الملكية والإشارة + nuestro/vuestro agreement; mucho/poco forms; weather unit es-26 (hacer/estar); usted polite forms + tú counterparts; los probadores/talla mediana pre-taught; la estación de metro. ✅
 - New units es-24..es-29 (alphabet/personal data, numbers/calendar, weather/city, pretérito perfecto intro, messages/reading, performance review): 29 lessons/290 cards, gTTS audio es-231..290 labelled AI-generated.
 - Open gates: es-001–110 audio rights/source, native-speaker review, Ahmed device test.
+
+## v6 — راشد final v5 review (2026-12-22)
+- P1-1 numbers 0–100: formation pattern explained in es-25 tip (cero/nueve/once–quince/dieciséis–19, veintiuno–veintinueve one word, treinta y uno / cuarenta y cinco with y) + interactive random-number drill in lesson es-25 (hear via browser voice, write digits/Spanish, applied price + phone dictation prompt). ✅
+- P1-2 A1 speaking: free-speech mic (continuous transcription, no fixed-sentence comparison), transcript shown, labelled approximate/not pronunciation grading; 3 new-phrasing questions added (¿De dónde eres? / ¿Qué te gusta hacer en tu tiempo libre? / ¿Con quién vives?). ✅
+- P1-3 audio rights: per-group status documented honestly in AUDIO-SOURCES.md (001–050 generator/terms undocumented; 051–110 source undocumented; 111–290 gTTS, redistribution terms not proven). No licence invented; public-launch gate remains open. ✅ (documentation)
+- P2: listening label «قراءة جديدة مولّدة من المتصفح»; findVoiceFor prefers es-ES + one-time other-region warning toast; phone dictation «Mi número es: seis, uno…» (audio es-250 regenerated gTTS); ustedes formal-plural-in-Spain vs vosotros informal note (grammar + dialect strings AR/EN); doscientas personas explanation (personas grammatically feminine); unified term «الماضي المركب القريب (pretérito perfecto)»; nací → «Mi fecha de nacimiento es…» (audio es-237 regenerated gTTS); README 29/290 + AUDIO-SOURCES index 290 + audit date 2026-12-22. ✅
+- Totals unchanged: 29 lessons/290 cards, 14 dialogues, 14 grammar, 8 situations.
+- Open gates: audio redistribution rights (all groups), native Castilian teacher review, Ahmed device test.
